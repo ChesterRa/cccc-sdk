@@ -4,23 +4,24 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.55 daemon contract.
+This version targets the CCCC 0.4.56 daemon contract.
 
 Structured answers use `client.call("reply_request_answer", args)` with JSON
 values, including V2 option-plus-note answers. See the
 [three-language examples](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0451_MIGRATION.md).
 
-The 0.4.55 alignment includes the daemon's Backlog, task and delivery
-contracts. Backlog operations and task sources use generic `call`; no typed
-Backlog workflow or automatic retry is added. Coordination-note operations
-are retired by the daemon. See the
-[0.4.55 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0455_MIGRATION.md).
+Capability search returns summaries. Use generic `call` for ID-only skill text
+reads, managed-member Bearer preparation and explicit global recipe updates.
+The daemon owns credentials, execution and update policy; the SDK adds no
+automatic update or retry. See the
+[0.4.56 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0456_MIGRATION.md)
+and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0455_MIGRATION.md).
 
 ## Install
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.55"
+cccc-sdk = "0.4.56"
 ```
 
 ## Quick start

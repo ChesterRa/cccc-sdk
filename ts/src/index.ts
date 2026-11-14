@@ -118,6 +118,7 @@ export type {
   GroupCopyImportOptions,
   GroupDetachScopeOptions,
   CapabilityOverviewOptions,
+  CapabilityUpdateOptions,
   CapabilitySearchOptions,
   CapabilityEnableOptions,
   CapabilityBlockOptions,

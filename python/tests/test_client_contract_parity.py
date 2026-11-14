@@ -12,6 +12,35 @@ class TestClientContractParity(unittest.TestCase):
     def _client(self) -> CCCCClient:
         return CCCCClient(endpoint=DaemonEndpoint(transport="tcp", host="127.0.0.1", port=9000))
 
+    def test_capability_projection_scope_and_explicit_update_confirmation(self) -> None:
+        client = self._client()
+        with patch.object(client, "call", return_value={}) as call:
+            client.capability_overview(
+                group_id="g1", locale="ja", offset=0, limit=50,
+                kind="mcp", policy="mounted", source_id="cccc_recommended", include_indexed=False,
+            )
+            client.capability_state(group_id="g1", actor_id="peer", by="peer", locale="zh-CN")
+            client.capability_update(
+                capability_id="mcp:fixture", expected_recipe_fingerprint="previewed-recipe", by="peer",
+            )
+        self.assertEqual(call.call_count, 3, "update must not silently enable or retry")
+        self.assertEqual(call.call_args_list[0].args, ("capability_overview", {
+            "group_id": "g1", "locale": "ja", "offset": 0, "limit": 50,
+            "kind": "mcp", "policy": "mounted", "source_id": "cccc_recommended", "include_indexed": False,
+        }))
+        self.assertEqual(call.call_args_list[1].args, ("capability_state", {
+            "group_id": "g1", "actor_id": "peer", "by": "peer", "locale": "zh-CN",
+        }))
+        self.assertEqual(call.call_args_list[2].args, ("capability_update", {
+            "capability_id": "mcp:fixture", "expected_recipe_fingerprint": "previewed-recipe", "by": "peer",
+        }))
+        rejection = DaemonAPIError(code="capability_recipe_conflict", message="Review the current recipe", details={})
+        with patch.object(client, "call", side_effect=rejection) as call:
+            with self.assertRaises(DaemonAPIError) as error:
+                client.capability_update(capability_id="mcp:fixture", expected_recipe_fingerprint="stale-preview")
+            self.assertIs(error.exception, rejection)
+            self.assertEqual(call.call_count, 1, "the wrapper must not retry a rejected confirmation")
+
     def test_send_includes_message_mode(self) -> None:
         captured: list[dict] = []
 
@@ -341,6 +370,17 @@ class TestClientContractParity(unittest.TestCase):
             [{"op": "agent_state.update", "actor_id": "peer-impl", "focus": "coding", "blockers": []}],
         )
 
+    def test_capability_search_recommendations_are_an_explicit_optional_filter(self) -> None:
+        captured, client = self._capture({})
+        client.capability_search(group_id="g_1")
+        client.capability_search(group_id="g_1", recommended=False)
+        client.capability_search(group_id="g_1", recommended=True, query="paper")
+        self.assertEqual([call["args"] for call in captured], [
+            {"group_id": "g_1", "by": "user"},
+            {"group_id": "g_1", "by": "user", "recommended": False},
+            {"group_id": "g_1", "by": "user", "query": "paper", "recommended": True},
+        ])
+
     def test_capability_search_and_use_map_to_current_ops(self) -> None:
         captured, client = self._capture({})
         client.capability_search(group_id="g_1", actor_id="foreman", query="docs")
@@ -349,6 +389,7 @@ class TestClientContractParity(unittest.TestCase):
             tool_name="docs_search", tool_arguments={"q": "docs"},
             scope="session", by="foreman",
         )
+        self.assertEqual(len(captured), 3, "use must enable once and then call the selected tool once")
         self.assertEqual(captured[0]["op"], "capability_search")
         self.assertEqual(captured[0]["args"], {
             "group_id": "g_1", "actor_id": "foreman", "by": "user", "query": "docs",
@@ -357,12 +398,25 @@ class TestClientContractParity(unittest.TestCase):
         self.assertEqual(captured[1]["args"], {
             "capability_id": "cap.docs", "group_id": "g_1", "actor_id": "foreman",
             "by": "foreman", "scope": "session", "enabled": True, "cleanup": False,
+            "prepare": False,
         })
         self.assertEqual(captured[2]["op"], "capability_tool_call")
         self.assertEqual(captured[2]["args"], {
             "group_id": "g_1", "actor_id": "foreman", "by": "foreman",
-            "tool_name": "docs_search", "arguments": {"q": "docs"},
+            "tool_name": "docs_search", "capability_id": "cap.docs", "arguments": {"q": "docs"},
         })
+
+        captured.clear()
+        client.capability_use(
+            group_id="g_1", actor_id="selected-peer", capability_id="cap.docs", tool_name="docs_search",
+        )
+        self.assertEqual([
+            (request["op"], request["args"]["by"], request["args"]["actor_id"])
+            for request in captured
+        ], [
+            ("capability_enable", "user", "selected-peer"),
+            ("capability_tool_call", "user", "selected-peer"),
+        ])
 
     def test_capability_use_without_tool_returns_enable_result(self) -> None:
         captured: list[dict] = []
@@ -388,6 +442,7 @@ class TestClientContractParity(unittest.TestCase):
                         "enabled": True,
                         "cleanup": False,
                         "by": "user",
+                        "prepare": True,
                     },
                 }
             ],
@@ -538,30 +593,46 @@ class TestClientContractParity(unittest.TestCase):
         self.assertEqual(args.get("profile_id"), "ap_dst")
         self.assertEqual(args.get("source_profile_id"), "ap_src")
 
-    def test_capability_enable_maps_scope_and_ttl(self) -> None:
-        captured: list[dict] = []
-
-        def fake_call_daemon(*, endpoint, request, timeout_s):  # type: ignore[no-untyped-def]
-            captured.append(request)
-            return {"ok": True, "result": {"state": "activation_pending"}}
-
-        with patch("cccc_sdk.client.call_daemon", side_effect=fake_call_daemon):
-            self._client().capability_enable(
+    def test_capability_enable_maps_scope_ttl_and_optional_preparation(self) -> None:
+        captured, client = self._capture({"state": "activation_pending"})
+        for prepare in (None, False, True):
+            client.capability_enable(
                 group_id="g_1",
                 capability_id="pack:space",
                 scope="session",
                 ttl_seconds=600,
                 actor_id="foreman",
+                prepare=prepare,
             )
 
-        self.assertEqual(len(captured), 1)
-        req = captured[0]
-        self.assertEqual(req.get("op"), "capability_enable")
-        args = req.get("args") if isinstance(req.get("args"), dict) else {}
-        self.assertEqual(args.get("capability_id"), "pack:space")
-        self.assertEqual(args.get("scope"), "session")
-        self.assertEqual(args.get("ttl_seconds"), 600)
-        self.assertEqual(args.get("actor_id"), "foreman")
+        expected_args = {
+            "group_id": "g_1", "capability_id": "pack:space", "scope": "session",
+            "enabled": True, "cleanup": False, "by": "user", "ttl_seconds": 600,
+            "actor_id": "foreman",
+        }
+        self.assertEqual(captured, [
+            {"v": 1, "op": "capability_enable", "args": expected_args},
+            {"v": 1, "op": "capability_enable", "args": {**expected_args, "prepare": False}},
+            {"v": 1, "op": "capability_enable", "args": {**expected_args, "prepare": True}},
+        ])
+
+    def test_capability_tool_call_maps_optional_capability_id(self) -> None:
+        captured, client = self._capture({})
+        for capability_id in ("", "mcp:fixture"):
+            client.capability_tool_call(
+                group_id="g_1", tool_name="docs_search", capability_id=capability_id,
+                arguments={"q": "docs"},
+            )
+        expected_args = {
+            "group_id": "g_1", "tool_name": "docs_search", "by": "user",
+            "arguments": {"q": "docs"},
+        }
+        self.assertEqual(captured, [
+            {"v": 1, "op": "capability_tool_call", "args": expected_args},
+            {"v": 1, "op": "capability_tool_call", "args": {
+                **expected_args, "capability_id": "mcp:fixture",
+            }},
+        ])
 
     def test_capability_allowlist_get_maps_by(self) -> None:
         captured: list[dict] = []

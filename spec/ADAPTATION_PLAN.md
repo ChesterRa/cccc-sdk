@@ -1,7 +1,7 @@
 # CCCC SDK adaptation boundary
 
-Target: CCCC **0.4.55**, with its release revision recorded in [core.json](core.json).
-Python, TypeScript/npm and Rust packages all use **0.4.55**. Publication is a
+Target: CCCC **0.4.56**, with its release revision recorded in [core.json](core.json).
+Python, TypeScript/npm and Rust packages all use **0.4.56**. Publication is a
 separate explicit action; a source checkout or candidate artifact is not a
 registry release.
 
@@ -11,6 +11,21 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.56 alignment
+
+Capability search returns summaries; registered skill text uses the existing
+ID-only `capability_tool_call` read. Python and TypeScript helpers accept member
+projection/localization options, explicit global recipe updates with the preview
+fingerprint, preparation and capability-scoped tool names. Their two-stage use
+helpers keep one caller identity; without a tool name they return the daemon's
+enable result rather than the MCP bridge's skill body. Rust uses generic calls
+for these operations.
+
+Recommendation notes from the capability library are content supplied by the
+daemon, not rewritten upstream text or an SDK permission gate. The daemon owns private
+member/Profile credentials, discovery, cache invalidation and recipe updates.
+No automatic update, credential fallback or replay is added by the SDK. See [migration guidance](SDK_0456_MIGRATION.md).
 
 ## 0.4.55 alignment
 

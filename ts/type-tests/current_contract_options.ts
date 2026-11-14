@@ -1,6 +1,13 @@
-import type { CCCCClient } from '../src/index.js';
+import type { CCCCClient, CapabilityUpdateOptions } from '../src/index.js';
 
 declare const client: CCCCClient;
+
+const capabilityUpdate: CapabilityUpdateOptions = {
+  capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'previewed-recipe',
+};
+void client.capabilityUpdate(capabilityUpdate);
+// @ts-expect-error Global update requires the user-confirmed recipe fingerprint.
+void client.capabilityUpdate({ capabilityId: 'mcp:fixture' });
 
 void client.groupAutomationRunNow({ groupId: 'g_1', ruleId: 'standup', expectedVersion: 7 });
 // @ts-expect-error Running a rule requires its ID.

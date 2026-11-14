@@ -5,6 +5,23 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## Unreleased
 
+## [0.4.56]
+
+- Align capability search summaries, member availability and localized overview
+  requests with the daemon. Search no longer carries skill bodies; the existing
+  ID-only IPC read remains available. See the [migration guide](spec/SDK_0456_MIGRATION.md).
+- Python and TypeScript capability search helpers accept an optional `recommended`
+  filter to browse member-eligible release recommendations. A query narrows them;
+  omitting the filter or passing `false` keeps catalog search unchanged. Browsing
+  does not enable or install entries.
+- Add Python and TypeScript explicit global recipe updates with the previewed
+  fingerprint, member Bearer preparation options and capability-scoped real-name
+  tool calls. The two-stage use helpers keep the same caller identity and avoid
+  redundant discovery when immediately calling a tool. No automatic update or
+  replay is added; Rust continues to use generic calls.
+- Mirror release recommendation notes and the distinction between configured,
+  discovered and successful tool-call state. Credential values stay daemon-owned.
+
 ## [0.4.55]
 
 This version aligns with the CCCC 0.4.55 contracts. See the

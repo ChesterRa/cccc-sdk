@@ -959,9 +959,22 @@ export interface GroupUpdateOptions {
 
 /** Capability overview options */
 export interface CapabilityOverviewOptions {
+  groupId?: string;
+  locale?: string;
   query?: string;
   limit?: number;
+  offset?: number;
+  kind?: string;
+  policy?: string;
+  sourceId?: string;
   includeIndexed?: boolean;
+}
+
+/** Explicit, user-initiated replacement of one global MCP installation. */
+export interface CapabilityUpdateOptions {
+  capabilityId: string;
+  expectedRecipeFingerprint: string;
+  by?: string;
 }
 
 /** Capability search options */
@@ -970,6 +983,8 @@ export interface CapabilitySearchOptions {
   actorId?: string;
   by?: string;
   query?: string;
+  /** Browse member-eligible release recommendations; query still narrows the results. */
+  recommended?: boolean;
 }
 
 /** Capability enable/disable options */
@@ -979,6 +994,7 @@ export interface CapabilityEnableOptions {
   scope?: 'group' | 'actor' | 'session';
   enabled?: boolean;
   cleanup?: boolean;
+  prepare?: boolean;
   reason?: string;
   ttlSeconds?: number;
   by?: string;
@@ -1002,6 +1018,7 @@ export interface CapabilityStateOptions {
   groupId?: string;
   actorId?: string;
   by?: string;
+  locale?: string;
 }
 
 /** Capability allowlist overlay merge mode */
@@ -1060,6 +1077,7 @@ export interface CapabilityUninstallOptions {
 export interface CapabilityToolCallOptions {
   groupId: string;
   toolName: string;
+  capabilityId?: string;
   arguments?: Record<string, unknown>;
   actorId?: string;
   by?: string;

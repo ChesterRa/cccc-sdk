@@ -20,6 +20,7 @@ import type {
   GroupCreateOptions,
   GroupUpdateOptions,
   CapabilityOverviewOptions,
+  CapabilityUpdateOptions,
   CapabilitySearchOptions,
   CapabilityEnableOptions,
   CapabilityBlockOptions,
@@ -766,10 +767,25 @@ export class CCCCClient {
    */
   async capabilityOverview(options: CapabilityOverviewOptions = {}): Promise<Record<string, unknown>> {
     const args: Record<string, unknown> = {};
+    if (options.groupId) args['group_id'] = options.groupId;
+    if (options.locale) args['locale'] = options.locale;
     if (options.query) args['query'] = options.query;
     if (options.limit !== undefined) args['limit'] = options.limit;
+    if (options.offset !== undefined) args['offset'] = options.offset;
+    if (options.kind) args['kind'] = options.kind;
+    if (options.policy) args['policy'] = options.policy;
+    if (options.sourceId) args['source_id'] = options.sourceId;
     if (options.includeIndexed !== undefined) args['include_indexed'] = options.includeIndexed;
     return this.call('capability_overview', args);
+  }
+
+  /** Replace a global MCP installation after the user confirms the previewed recipe. */
+  async capabilityUpdate(options: CapabilityUpdateOptions): Promise<Record<string, unknown>> {
+    return this.call('capability_update', {
+      capability_id: options.capabilityId,
+      expected_recipe_fingerprint: options.expectedRecipeFingerprint,
+      by: options.by ?? 'user',
+    });
   }
 
   /**
@@ -782,6 +798,7 @@ export class CCCCClient {
     };
     if (options.actorId) args['actor_id'] = options.actorId;
     if (options.query) args['query'] = options.query;
+    if (options.recommended !== undefined) args['recommended'] = options.recommended;
     return this.call('capability_search', args);
   }
 
@@ -800,6 +817,7 @@ export class CCCCClient {
     if (options.reason) args['reason'] = options.reason;
     if (options.ttlSeconds !== undefined) args['ttl_seconds'] = options.ttlSeconds;
     if (options.actorId) args['actor_id'] = options.actorId;
+    if (options.prepare !== undefined) args['prepare'] = options.prepare;
     return this.call('capability_enable', args);
   }
 
@@ -829,6 +847,7 @@ export class CCCCClient {
       by: options.by ?? 'user',
     };
     if (options.actorId) args['actor_id'] = options.actorId;
+    if (options.locale) args['locale'] = options.locale;
     return this.call('capability_state', args);
   }
 
@@ -924,17 +943,19 @@ export class CCCCClient {
     };
     if (options.arguments) args['arguments'] = options.arguments;
     if (options.actorId) args['actor_id'] = options.actorId;
+    if (options.capabilityId) args['capability_id'] = options.capabilityId;
     return this.call('capability_tool_call', args);
   }
 
   async capabilityUse(options: CapabilityUseOptions): Promise<Record<string, unknown>> {
-    const enableResult = await this.capabilityEnable(options);
+    const enableResult = await this.capabilityEnable({ ...options, prepare: !options.toolName });
     if (!options.toolName) return enableResult;
     return this.call('capability_tool_call', compactRecord({
       group_id: options.groupId,
       actor_id: options.actorId,
-      by: options.by,
+      by: options.by ?? 'user',
       tool_name: options.toolName,
+      capability_id: options.capabilityId,
       arguments: options.toolArguments ?? {},
     }));
   }

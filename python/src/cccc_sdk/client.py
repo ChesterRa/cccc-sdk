@@ -544,18 +544,50 @@ class CCCCClient(
     def capability_overview(
         self,
         *,
+        group_id: str = "",
+        locale: str = "",
         query: str = "",
         limit: Optional[int] = None,
+        offset: Optional[int] = None,
+        kind: str = "",
+        policy: str = "",
+        source_id: str = "",
         include_indexed: Optional[bool] = None,
     ) -> Dict[str, Any]:
         args: Dict[str, Any] = {}
+        if group_id:
+            args["group_id"] = str(group_id)
+        if locale:
+            args["locale"] = str(locale)
         if query:
             args["query"] = str(query)
         if limit is not None:
             args["limit"] = int(limit)
+        if offset is not None:
+            args["offset"] = int(offset)
+        if kind:
+            args["kind"] = str(kind)
+        if policy:
+            args["policy"] = str(policy)
+        if source_id:
+            args["source_id"] = str(source_id)
         if include_indexed is not None:
             args["include_indexed"] = bool(include_indexed)
         return self.call("capability_overview", args)
+
+    def capability_update(
+        self,
+        *,
+        capability_id: str,
+        expected_recipe_fingerprint: str,
+        by: str = "user",
+    ) -> Dict[str, Any]:
+        """Replace a global MCP installation after explicit user confirmation."""
+        return self.call("capability_update", {
+            "capability_id": str(capability_id),
+            "expected_recipe_fingerprint": str(expected_recipe_fingerprint),
+            "by": str(by),
+        })
 
     def capability_search(
         self,
@@ -564,12 +596,15 @@ class CCCCClient(
         actor_id: str = "",
         by: str = "user",
         query: str = "",
+        recommended: Optional[bool] = None,
     ) -> Dict[str, Any]:
         args: Dict[str, Any] = {"group_id": str(group_id), "by": str(by)}
         if actor_id:
             args["actor_id"] = str(actor_id)
         if query:
             args["query"] = str(query)
+        if recommended is not None:
+            args["recommended"] = bool(recommended)
         return self.call("capability_search", args)
 
     def capability_enable(
@@ -580,6 +615,7 @@ class CCCCClient(
         scope: str = "session",
         enabled: bool = True,
         cleanup: bool = False,
+        prepare: Optional[bool] = None,
         reason: str = "",
         ttl_seconds: Optional[int] = None,
         by: str = "user",
@@ -599,6 +635,8 @@ class CCCCClient(
             args["ttl_seconds"] = int(ttl_seconds)
         if actor_id:
             args["actor_id"] = str(actor_id)
+        if prepare is not None:
+            args["prepare"] = bool(prepare)
         return self.call("capability_enable", args)
 
     def capability_block(
@@ -628,10 +666,14 @@ class CCCCClient(
             args["actor_id"] = str(actor_id)
         return self.call("capability_block", args)
 
-    def capability_state(self, *, group_id: str, actor_id: str = "", by: str = "user") -> Dict[str, Any]:
+    def capability_state(
+        self, *, group_id: str, actor_id: str = "", by: str = "user", locale: str = ""
+    ) -> Dict[str, Any]:
         args: Dict[str, Any] = {"group_id": str(group_id), "by": str(by)}
         if actor_id:
             args["actor_id"] = str(actor_id)
+        if locale:
+            args["locale"] = str(locale)
         return self.call("capability_state", args)
 
     def capability_allowlist_get(self, *, by: str = "user") -> Dict[str, Any]:
@@ -726,6 +768,7 @@ class CCCCClient(
         *,
         group_id: str,
         tool_name: str,
+        capability_id: str = "",
         arguments: Optional[Dict[str, Any]] = None,
         actor_id: str = "",
         by: str = "user",
@@ -739,6 +782,8 @@ class CCCCClient(
             args["arguments"] = dict(arguments)
         if actor_id:
             args["actor_id"] = str(actor_id)
+        if capability_id:
+            args["capability_id"] = str(capability_id)
         return self.call("capability_tool_call", args)
 
     def capability_use(
@@ -762,11 +807,13 @@ class CCCCClient(
             scope=scope,
             reason=reason,
             ttl_seconds=ttl_seconds,
+            prepare=not bool(tool_name),
         )
         if not tool_name:
             return enable_result
         return self.capability_tool_call(
             group_id=group_id,
+            capability_id=capability_id,
             actor_id=actor_id,
             by=by,
             tool_name=tool_name,

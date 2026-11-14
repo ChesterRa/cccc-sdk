@@ -2,11 +2,15 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
-0.4.55 adds Backlog sources to task helpers and aligns with the daemon's
-Backlog, task and delivery contracts. Coordination-note helpers and note-list
-result fields are removed; callers must migrate. See the
-[0.4.55 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0455_MIGRATION.md),
-including direct upgrades from 0.4.47. The SDK adds no automatic retry.
+0.4.56 aligns capability search summaries and member availability with the daemon,
+and adds explicit recipe updates and managed-member Bearer preparation options.
+Read skill text by ID rather than from search results. Without a tool name, the
+SDK use helper returns the daemon's enable response, not the MCP bridge's skill
+body. See the
+[0.4.56 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0456_MIGRATION.md).
+Earlier upgrades also need the
+[0.4.55 migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0455_MIGRATION.md).
+The SDK adds no automatic update or retry.
 
 ## Relationship to CCCC core
 
@@ -418,7 +422,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.55. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.56. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

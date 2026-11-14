@@ -168,7 +168,90 @@ describe('CCCCClient newer CCCC operation wrappers', () => {
     });
   });
 
-  it('capabilityUse enables before optional tool call and uses daemon arguments field', async () => {
+  it('capabilitySearch preserves explicit false and combines recommendations with a query', async () => {
+    for (const recommended of [false, true]) {
+      const call = await captureCall((client) => client.capabilitySearch({
+        groupId: 'g1', query: 'paper', recommended,
+      }));
+      assert.equal(call.op, 'capability_search');
+      assert.deepEqual(call.args, {
+        group_id: 'g1', by: 'user', query: 'paper', recommended,
+      });
+    }
+  });
+
+  it('capability discovery keeps the selected Group, language and zero offset', async () => {
+    const overview = await captureCall((client) => client.capabilityOverview({
+      groupId: 'g1', locale: 'ja', offset: 0, limit: 50,
+      kind: 'mcp', policy: 'mounted', sourceId: 'cccc_recommended', includeIndexed: false,
+    }));
+    assert.equal(overview.op, 'capability_overview');
+    assert.deepEqual(overview.args, {
+      group_id: 'g1', locale: 'ja', offset: 0, limit: 50,
+      kind: 'mcp', policy: 'mounted', source_id: 'cccc_recommended', include_indexed: false,
+    });
+    const state = await captureCall((client) => client.capabilityState({
+      groupId: 'g1', actorId: 'peer', by: 'peer', locale: 'zh-CN',
+    }));
+    assert.equal(state.op, 'capability_state');
+    assert.deepEqual(state.args, { group_id: 'g1', actor_id: 'peer', by: 'peer', locale: 'zh-CN' });
+  });
+
+  it('capabilityUpdate sends the exact confirmation fingerprint without wrapper-level enabling or retrying', async () => {
+    const client = await CCCCClient.create({
+      endpoint: { transport: 'tcp', host: '127.0.0.1', port: 9, path: '' },
+    });
+    const calls: Array<{ op: string; args: Record<string, unknown> }> = [];
+    client.callRaw = async (op: string, args?: Record<string, unknown>) => {
+      calls.push({ op, args: args ?? {} });
+      return { ok: true, result: { updated: false } };
+    };
+    await client.capabilityUpdate({ capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'previewed-recipe', by: 'peer' });
+    assert.deepEqual(calls, [{ op: 'capability_update', args: {
+      capability_id: 'mcp:fixture', expected_recipe_fingerprint: 'previewed-recipe', by: 'peer',
+    } }]);
+    calls.length = 0;
+    const rejection = new DaemonAPIError('capability_recipe_conflict', 'Review the current recipe', {});
+    client.callRaw = async (op: string, args?: Record<string, unknown>) => {
+      calls.push({ op, args: args ?? {} });
+      throw rejection;
+    };
+    await assert.rejects(
+      client.capabilityUpdate({ capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'stale-preview' }),
+      (error: unknown) => error === rejection,
+    );
+    assert.equal(calls.length, 1, 'a rejected confirmation must return to the caller');
+  });
+
+  it('capability preparation and explicit tool scope preserve the daemon request fields', async () => {
+    for (const prepare of [undefined, false, true]) {
+      const request = await captureCall((client) => client.capabilityEnable({
+        groupId: 'g1', capabilityId: 'mcp:fixture', prepare,
+      }));
+      assert.deepEqual(request, {
+        op: 'capability_enable',
+        args: {
+          group_id: 'g1', capability_id: 'mcp:fixture', scope: 'session',
+          enabled: true, cleanup: false, by: 'user',
+          ...(prepare === undefined ? {} : { prepare }),
+        },
+      });
+    }
+    for (const capabilityId of [undefined, 'mcp:fixture']) {
+      const request = await captureCall((client) => client.capabilityToolCall({
+        groupId: 'g1', toolName: 'docs_search', capabilityId, arguments: { q: 'docs' },
+      }));
+      assert.deepEqual(request, {
+        op: 'capability_tool_call',
+        args: {
+          group_id: 'g1', tool_name: 'docs_search', by: 'user', arguments: { q: 'docs' },
+          ...(capabilityId === undefined ? {} : { capability_id: capabilityId }),
+        },
+      });
+    }
+  });
+
+  it('capabilityUse defers preparation to the scoped tool call', async () => {
     const client = await CCCCClient.create({
       endpoint: { transport: 'tcp', host: '127.0.0.1', port: 9, path: '' },
     });
@@ -199,6 +282,7 @@ describe('CCCCClient newer CCCC operation wrappers', () => {
           scope: 'session',
           enabled: true,
           cleanup: false,
+          prepare: false,
         },
       },
       {
@@ -208,9 +292,21 @@ describe('CCCCClient newer CCCC operation wrappers', () => {
           actor_id: 'foreman',
           by: 'foreman',
           tool_name: 'docs_search',
+          capability_id: 'cap.docs',
           arguments: { q: 'memory' },
         },
       },
+    ]);
+
+    calls.length = 0;
+    await client.capabilityUse({
+      groupId: 'g1', actorId: 'selected-peer', capabilityId: 'cap.docs', toolName: 'docs_search',
+    });
+    assert.deepEqual(calls.map(({ op, args }) => ({
+      op, by: args['by'], actor_id: args['actor_id'],
+    })), [
+      { op: 'capability_enable', by: 'user', actor_id: 'selected-peer' },
+      { op: 'capability_tool_call', by: 'user', actor_id: 'selected-peer' },
     ]);
   });
 
@@ -239,6 +335,7 @@ describe('CCCCClient newer CCCC operation wrappers', () => {
         enabled: true,
         cleanup: false,
         by: 'user',
+        prepare: true,
       },
     }]);
   });
