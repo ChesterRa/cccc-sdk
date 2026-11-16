@@ -4,7 +4,13 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.56 daemon contract.
+This version targets the CCCC 0.4.57 daemon contract.
+
+External-call results keep `state_update_skipped` and its reason, and daemon
+errors keep their uncertainty details. These do not request automatic replay.
+The new personal reply-template operations, including changes to built-in
+replies, use generic `call`, with revision-checked writes. See the
+[0.4.57 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0457_MIGRATION.md).
 
 Structured answers use `client.call("reply_request_answer", args)` with JSON
 values, including V2 option-plus-note answers. See the
@@ -21,7 +27,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.56"
+cccc-sdk = "0.4.57"
 ```
 
 ## Quick start

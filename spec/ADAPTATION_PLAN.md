@@ -1,7 +1,7 @@
 # CCCC SDK adaptation boundary
 
-Target: CCCC **0.4.56**, with its release revision recorded in [core.json](core.json).
-Python, TypeScript/npm and Rust packages all use **0.4.56**. Publication is a
+Target: CCCC **0.4.57**, with its release revision recorded in [core.json](core.json).
+Python, TypeScript/npm and Rust packages all use **0.4.57**. Publication is a
 separate explicit action; a source checkout or candidate artifact is not a
 registry release.
 
@@ -11,6 +11,23 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.57 alignment
+
+The IPC and Context Ops mirrors and core pin match the reviewed 0.4.57 release;
+the other two mirrored standards are unchanged. Three-language regression tests
+cover the existing pass-through of actual external-call results, skipped state
+writeback and structured error details, without adding transport changes or
+automatic replay. Personal reply templates and the retained ID-only skill read
+use generic calls; no specialized wrapper is added. Quick replies use one ordered
+`replies` array with a combined limit of 24, including defaults. The migration
+guide covers field overrides, removal and restoring or adding one default over
+the revision read; no client injects defaults or silently replays a stale save.
+
+The migration guide also distinguishes optional MCP brief edit times and
+MCP-only child-task summaries from daemon SDK reads, and explains enabled counts,
+due automation timestamps and executable-name parsing. The daemon owns these
+semantics. See [migration guidance](SDK_0457_MIGRATION.md).
 
 ## 0.4.56 alignment
 

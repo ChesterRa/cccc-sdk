@@ -2,7 +2,13 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
-0.4.56 aligns capability search summaries and member availability with the daemon,
+In 0.4.57, staged external-call results and structured error details still pass
+through unchanged, now covered by regression tests. The personal reply-template
+operations use one ordered list of personal and default replies through generic calls.
+A skipped state write is not a reason to replay a
+call. Use generic calls for ID-only skill reads too; see the [0.4.57 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0457_MIGRATION.md).
+
+The 0.4.56 capability alignment covers search summaries and member availability,
 and adds explicit recipe updates and managed-member Bearer preparation options.
 Read skill text by ID rather than from search results. Without a tool name, the
 SDK use helper returns the daemon's enable response, not the MCP bridge's skill
@@ -422,7 +428,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.56. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.57. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

@@ -5,6 +5,23 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## Unreleased
 
+## [0.4.57]
+
+- Align the IPC and Context Ops mirrors and core pin with CCCC 0.4.57. The other
+  two mirrored standards are unchanged. All three package versions target 0.4.57.
+- Document actual external-call results with skipped state writeback, structured
+  error details and the no-replay boundary. Add regression coverage for these
+  existing pass-through paths; client production behavior is unchanged.
+- Document generic calls for revision-checked personal reply templates and the
+  retained ID-only skill read. Also document the optional MCP brief edit time
+  and due automation timestamps.
+  The MCP-only child-task summary projection does not change daemon SDK reads.
+  See the [migration guide](spec/SDK_0457_MIGRATION.md).
+- Sync the unified quick-reply contract: one ordered `replies` array, at most
+  24 entries including defaults, field overrides, removal and single-default
+  restoration with revision-checked saves. These use the existing generic calls;
+  client production behavior is unchanged.
+
 ## [0.4.56]
 
 - Align capability search summaries, member availability and localized overview

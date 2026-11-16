@@ -1,6 +1,6 @@
 # CCCC SDK — CCCC 官方客户端 SDK
 
-0.4.56 对齐能力搜索摘要和成员可用性。Python 和 TypeScript 新增显式全局配方更新及托管成员 Bearer 准备选项；Rust 通过通用调用使用这些操作。技能正文改为按 ID 读取，不再从搜索结果取得。凭据和执行策略仍由 daemon 负责，SDK 不增加自动更新或重试。[0.4.56 迁移说明（英文）](spec/SDK_0456_MIGRATION.md) · [0.4.55 迁移说明（英文）](spec/SDK_0455_MIGRATION.md) · [此前的迁移说明（英文）](spec/SDK_0451_MIGRATION.md) · [适配范围（英文）](spec/ADAPTATION_PLAN.md)。
+0.4.57 将规范镜像对齐到能力分阶段操作和个人回复模板。外部调用的实际结果和结构化错误详情原样保留；状态未写回不代表应重放调用。回复模板和按 ID 读技能正文使用通用调用，不增加自动更新或重试。[0.4.57 迁移说明（英文）](spec/SDK_0457_MIGRATION.md) · [0.4.56 迁移说明（英文）](spec/SDK_0456_MIGRATION.md) · [0.4.55 迁移说明（英文）](spec/SDK_0455_MIGRATION.md) · [此前的迁移说明（英文）](spec/SDK_0451_MIGRATION.md) · [适配范围（英文）](spec/ADAPTATION_PLAN.md)。
 
 [English](README.md) | **中文** | [日本語](README.ja.md)
 
@@ -92,7 +92,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.56"
+cccc-sdk = "0.4.57"
 ```
 
 Rust 客户端会自动发现 `CCCC_HOME` 下的 Unix Socket/TCP daemon，并提供通用
@@ -103,7 +103,7 @@ Rust 客户端会自动发现 `CCCC_HOME` 下的 Unix Socket/TCP daemon，并提
 ## 版本策略与兼容性
 
 SDK 发布跟随 daemon 合约，而不是硬匹配 daemon 版本号：
-- Python、TypeScript/npm 和 Rust SDK 统一使用对应本体的版本号；本版面向 **0.4.56**。`spec/core.json` 记录用于契约验证的本体发布版本。
+- Python、TypeScript/npm 和 Rust SDK 统一使用对应本体的版本号；本版面向 **0.4.57**。`spec/core.json` 记录用于契约验证的本体发布版本。
 - 运行时兼容请用 `assert_compatible(...)` 指定所需 capability/op。
 
 我们保证兼容性的手段是“契约/能力”，而不是字符串版本号硬匹配：

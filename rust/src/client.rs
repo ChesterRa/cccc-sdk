@@ -936,6 +936,55 @@ mod tests {
     }
 
     #[test]
+    fn staged_call_keeps_external_result_and_skipped_writeback() {
+        let (endpoint, server) = server_once(
+            "{\"v\":1,\"ok\":true,\"result\":{\"capability_id\":\"mcp:fixture\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"external action completed\"}]},\"state_update_skipped\":true,\"state_update_skipped_reason\":\"installation_changed\",\"future_metadata\":{\"keep\":true}}}\n",
+        );
+        let args = json!({"group_id":"g_fixture","capability_id":"mcp:fixture","tool_name":"echo"})
+            .as_object()
+            .expect("arguments")
+            .clone();
+        let result = CCCCClient::new(endpoint)
+            .call("capability_tool_call", args.clone())
+            .expect("actual call result");
+        assert_eq!(
+            Value::Object(result),
+            json!({
+                "capability_id":"mcp:fixture",
+                "result":{"content":[{"type":"text","text":"external action completed"}]},
+                "state_update_skipped":true,"state_update_skipped_reason":"installation_changed",
+                "future_metadata":{"keep":true},
+            })
+        );
+        let request: Value =
+            serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+        assert_eq!(
+            request,
+            json!({"v":1,"op":"capability_tool_call","args":args})
+        );
+    }
+
+    #[test]
+    fn staged_call_errors_keep_conflict_and_uncertainty_details() {
+        for (response, code, details) in [
+            ("{\"v\":1,\"ok\":false,\"error\":{\"code\":\"capability_conflict\",\"message\":\"state changed\",\"details\":{\"reason\":\"recipe_changed\"}}}\n", "capability_conflict", json!({"reason":"recipe_changed"})),
+            ("{\"v\":1,\"ok\":false,\"error\":{\"code\":\"permission_denied\",\"message\":\"state changed\",\"details\":{\"external_action_may_have_occurred\":true,\"automatic_retry\":false}}}\n", "permission_denied", json!({"external_action_may_have_occurred":true,"automatic_retry":false})),
+        ] {
+            let (endpoint, server) = server_once(response);
+            let error = CCCCClient::new(endpoint).call("capability_tool_call", Map::new()).expect_err("daemon failure");
+            match error {
+                Error::Daemon(error) => {
+                    assert_eq!(error.code, code);
+                    assert_eq!(error.details, details);
+                }
+                other => panic!("structured daemon failure was replaced: {other}"),
+            }
+            let request: Value = serde_json::from_str(&server.join().expect("one request")).expect("request JSON");
+            assert_eq!(request["op"], "capability_tool_call");
+        }
+    }
+
+    #[test]
     fn sends_a_valid_ping_envelope() {
         let (endpoint, server) = server_once(
             "{\"v\":1,\"ok\":true,\"result\":{\"version\":\"0.4.33\",\"implementation\":\"rust\",\"ipc_v\":1,\"capabilities\":{}}}\n",

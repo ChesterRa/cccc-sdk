@@ -1,6 +1,6 @@
 # CCCC SDK — CCCC 公式クライアント SDK
 
-0.4.56 は能力検索の要約とメンバーの利用可否を daemon に合わせます。Python と TypeScript に、明示的な全体レシピ更新と管理対象メンバーの Bearer 準備オプションを追加します。Rust はこれらの操作に汎用呼び出しを使います。スキル本文は検索結果ではなく ID で読み取ります。認証情報と実行ポリシーは daemon が管理し、SDK は自動更新や再試行を追加しません。[0.4.56 移行ガイド（英語）](spec/SDK_0456_MIGRATION.md) · [0.4.55 移行ガイド（英語）](spec/SDK_0455_MIGRATION.md) · [以前の移行ガイド（英語）](spec/SDK_0451_MIGRATION.md) · [対応範囲（英語）](spec/ADAPTATION_PLAN.md)。
+0.4.57 は規約のミラーを能力の段階的な操作と個人用返信テンプレートに合わせます。外部呼び出しの実際の結果と構造化されたエラー詳細はそのまま返します。状態の書き戻しを省略しても、呼び出しを再送する理由にはなりません。返信テンプレートと ID によるスキル本文の読み取りには汎用呼び出しを使い、自動更新や再試行は追加しません。[0.4.57 移行ガイド（英語）](spec/SDK_0457_MIGRATION.md) · [0.4.56 移行ガイド（英語）](spec/SDK_0456_MIGRATION.md) · [0.4.55 移行ガイド（英語）](spec/SDK_0455_MIGRATION.md) · [以前の移行ガイド（英語）](spec/SDK_0451_MIGRATION.md) · [対応範囲（英語）](spec/ADAPTATION_PLAN.md)。
 
 [English](README.md) | [中文](README.zh-CN.md) | **日本語**
 
@@ -92,7 +92,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.56"
+cccc-sdk = "0.4.57"
 ```
 
 Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検出し、
@@ -104,7 +104,7 @@ Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検�
 ## バージョニングと互換性
 
 SDK リリースは daemon のバージョン文字列ではなく contract に追従します：
-- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.56** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
+- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.57** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
 - 実行時互換性は `assert_compatible(...)` で必要な capability/op を指定して確認します。
 
 互換性は “契約/能力” で保証し、バージョン文字列の厳密一致には依存しません：

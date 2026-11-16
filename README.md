@@ -1,10 +1,10 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
-0.4.56 aligns capability search summaries and member availability with the daemon.
-Python and TypeScript add explicit global recipe updates and managed-member
-Bearer preparation options; Rust uses generic calls for these operations.
-Skill text is read by ID rather than from search results. Credentials and
-execution policy stay with the daemon; the SDK adds no automatic update or retry.
+0.4.57 aligns the mirrored contracts with staged capability operations and personal
+reply templates. External-call results and structured error details are preserved;
+a skipped state write is not a reason to replay the call. Reply templates and
+ID-only skill reads use generic calls. No new automatic update or retry is added.
+[0.4.57 migration](spec/SDK_0457_MIGRATION.md) ·
 [0.4.56 migration](spec/SDK_0456_MIGRATION.md) ·
 [0.4.55 migration](spec/SDK_0455_MIGRATION.md) ·
 [Earlier migrations](spec/SDK_0451_MIGRATION.md) ·
@@ -103,7 +103,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.56"
+cccc-sdk = "0.4.57"
 ```
 
 ```rust
@@ -127,7 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number; this version targets **0.4.56**. `spec/core.json` records
+  release number; this version targets **0.4.57**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 
