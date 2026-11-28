@@ -1265,20 +1265,14 @@ class TestClientContractParity(unittest.TestCase):
         self.assertEqual(captured[0]["args"], {})
 
         captured.clear()
-        client.runtime_hermes_prepare(cwd="/repo", auto_enable_tools=True, force_mcp=True)
+        client.runtime_hermes_prepare(cwd="/repo")
         self.assertEqual(captured[0]["op"], "runtime_hermes_prepare")
-        self.assertEqual(
-            captured[0]["args"],
-            {"cwd": "/repo", "auto_enable_tools": True, "force_mcp": True},
-        )
+        self.assertEqual(captured[0]["args"], {"cwd": "/repo"})
 
         captured.clear()
-        client.runtime_hermes_mcp_test(cwd="/repo", group_id="g_1", actor_id="hermes-1")
+        client.runtime_hermes_mcp_test()
         self.assertEqual(captured[0]["op"], "runtime_hermes_mcp_test")
-        self.assertEqual(
-            captured[0]["args"],
-            {"cwd": "/repo", "group_id": "g_1", "actor_id": "hermes-1"},
-        )
+        self.assertEqual(captured[0]["args"], {})
 
         captured.clear()
         client.assistant_voice_recording_lease(

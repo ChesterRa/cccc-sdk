@@ -2,6 +2,11 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
+In 0.4.61, the Hermes helpers send only current arguments because CCCC injects
+MCP per session, `shutdown` accepts optional PID/request fences, and
+`shutdownPreservingAgents` never falls back to `shutdown`. New operations use generic calls;
+see the [0.4.61 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0461_MIGRATION.md).
+
 In 0.4.57, staged external-call results and structured error details still pass
 through unchanged, now covered by regression tests. The personal reply-template
 operations use one ordered list of personal and default replies through generic calls.
@@ -321,7 +326,7 @@ await client.groupReset({ groupId, confirmGroupId: groupId });
 ```typescript
 // Hermes runtime setup diagnostics and MCP preparation
 const status = await client.runtimeHermesStatus();
-await client.runtimeHermesPrepare({ cwd: '.', autoEnableTools: true });
+await client.runtimeHermesPrepare({ cwd: '.' }); // removes a legacy cccc entry
 await client.runtimeHermesMcpTest({ groupId, actorId: 'hermes-1' });
 
 // Cross-tab Voice Secretary recording guard
@@ -428,7 +433,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.57. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.61. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

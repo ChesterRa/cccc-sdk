@@ -5,6 +5,23 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## Unreleased
 
+## [0.4.61]
+
+- Align the CCCS, daemon IPC and Connect mirrors and core pin with CCCC 0.4.61
+  (covering 0.4.58-0.4.60). Context Ops is unchanged; the private session-owner
+  contract is not mirrored. All three package versions target 0.4.61.
+- Breaking: Hermes helpers send only current arguments. `runtime_hermes_prepare`
+  takes only `cwd`; `runtime_hermes_mcp_test` takes none. CCCC now injects MCP
+  per session and only removes the legacy `cccc` profile entry.
+- Python/TS `shutdown` accept optional `expected_pid` and `request_id` and return
+  the receipt unchanged. Add `shutdown_preserving_agents`, which never falls
+  back to `shutdown`. TS `ErrorCodes` adds the shutdown error codes.
+- TS `ActorInfo` allows `running: null` and the runtime-owner-unavailable and
+  `external_session_kind` fields. New operations (unattended mode, Chet wait
+  expiry, terminal ready, browser resources, session nodes, Connect invite
+  copy/delete) use generic calls and are never probed with empty arguments.
+  See the [migration guide](spec/SDK_0461_MIGRATION.md).
+
 ## [0.4.57]
 
 - Align the IPC and Context Ops mirrors and core pin with CCCC 0.4.57. The other

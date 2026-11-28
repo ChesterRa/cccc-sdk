@@ -405,37 +405,20 @@ class CCCCClient(
     def runtime_hermes_status(self) -> Dict[str, Any]:
         return self.call("runtime_hermes_status", {})
 
-    def runtime_hermes_prepare(
-        self,
-        *,
-        cwd: str = "",
-        auto_enable_tools: bool = False,
-        force_mcp: bool = False,
-    ) -> Dict[str, Any]:
+    def runtime_hermes_prepare(self, *, cwd: str = "") -> Dict[str, Any]:
+        """Remove the stale ``cccc`` MCP entry earlier CCCC versions saved.
+
+        Since CCCC 0.4.61 each Hermes session receives its own injected MCP
+        server; the daemon only removes the legacy entry and never writes one.
+        """
         args: Dict[str, Any] = {}
         if cwd:
             args["cwd"] = str(cwd)
-        if auto_enable_tools:
-            args["auto_enable_tools"] = bool(auto_enable_tools)
-        if force_mcp:
-            args["force_mcp"] = bool(force_mcp)
         return self.call("runtime_hermes_prepare", args)
 
-    def runtime_hermes_mcp_test(
-        self,
-        *,
-        cwd: str = "",
-        group_id: str = "",
-        actor_id: str = "",
-    ) -> Dict[str, Any]:
-        args: Dict[str, Any] = {}
-        if cwd:
-            args["cwd"] = str(cwd)
-        if group_id:
-            args["group_id"] = str(group_id)
-        if actor_id:
-            args["actor_id"] = str(actor_id)
-        return self.call("runtime_hermes_mcp_test", args)
+    def runtime_hermes_mcp_test(self) -> Dict[str, Any]:
+        """Return guidance; since 0.4.61 there is no saved server to test."""
+        return self.call("runtime_hermes_mcp_test", {})
 
     def actor_env_private_keys(self, *, group_id: str, actor_id: str, by: str = "user") -> Dict[str, Any]:
         """List configured private env keys for an actor (keys only; never returns values)."""
@@ -1438,8 +1421,43 @@ class CCCCClient(
     # Daemon core (shutdown / observability / branding)
     # ---------------------------------------------------------------------
 
-    def shutdown(self) -> Dict[str, Any]:
-        return self.call("shutdown", {})
+    @staticmethod
+    def _shutdown_args(expected_pid: Optional[int], request_id: str) -> Dict[str, Any]:
+        args: Dict[str, Any] = {}
+        if expected_pid is not None:
+            pid = int(expected_pid)
+            if pid <= 0:
+                raise ValueError("expected_pid must be a positive integer")
+            args["expected_pid"] = pid
+        if request_id:
+            args["request_id"] = str(request_id)
+        return args
+
+    def shutdown(self, *, expected_pid: Optional[int] = None, request_id: str = "") -> Dict[str, Any]:
+        """Stop the daemon and its managed members.
+
+        The result acknowledges the request (``{shutting_down, request_id,
+        mode: "stop"}``); older daemons may omit ``mode`` and ``request_id``.
+        """
+        return self.call("shutdown", self._shutdown_args(expected_pid, request_id))
+
+    def shutdown_preserving_agents(
+        self,
+        *,
+        expected_pid: Optional[int] = None,
+        request_id: str = "",
+        update: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Maintenance exit that leaves independent managed members running.
+
+        ``unknown_op`` or ``unsupported_platform`` means preservation is not
+        supported; this helper never falls back to :meth:`shutdown`. Keep the
+        ``request_id`` on an uncertain exchange and match the final receipt.
+        """
+        args = self._shutdown_args(expected_pid, request_id)
+        if update is not None:
+            args["update"] = dict(update)
+        return self.call("shutdown_preserving_agents", args)
 
     def observability_get(self) -> Dict[str, Any]:
         return self.call("observability_get", {})

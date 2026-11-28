@@ -41,8 +41,15 @@ describe('ErrorCodes', () => {
     assert.equal(ErrorCodes.STREAM_ERROR, 'stream_error');
   });
 
-  it('has 14 error codes', () => {
-    assert.equal(Object.keys(ErrorCodes).length, 14);
+  it('contains 0.4.61 shutdown error codes', () => {
+    assert.equal(ErrorCodes.DAEMON_OWNER_MISMATCH, 'daemon_owner_mismatch');
+    assert.equal(ErrorCodes.SHUTDOWN_IN_PROGRESS, 'shutdown_in_progress');
+    assert.equal(ErrorCodes.KEEP_PREFLIGHT_REFUSED, 'keep_preflight_refused');
+    assert.equal(ErrorCodes.UNSUPPORTED_PLATFORM, 'unsupported_platform');
+  });
+
+  it('has 18 error codes', () => {
+    assert.equal(Object.keys(ErrorCodes).length, 18);
   });
 
   it('ErrorCode type covers all values', () => {

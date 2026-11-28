@@ -1320,6 +1320,44 @@ mod tests {
     }
 
     #[test]
+    fn never_probes_operations_added_through_0461() {
+        for operation in [
+            "shutdown_preserving_agents",
+            "unattended_update",
+            "chet_group_wait_expired",
+            "actor_terminal_ready",
+            "browser_resource_close",
+            "session_node_stop",
+            "connect_direct_delete_invite",
+        ] {
+            assert!(!operation_probe_is_safe(operation), "{operation}");
+        }
+    }
+
+    #[test]
+    fn preserving_shutdown_refusal_keeps_details_without_fallback() {
+        let (endpoint, server) = server_once("{\"v\":1,\"ok\":false,\"error\":{\"code\":\"keep_preflight_refused\",\"message\":\"refused\",\"details\":{\"request_id\":\"6f1c1f9e-2d0b-4f7e-9a51-0d5c3a8e7b10\",\"shutdown_requested\":false,\"decision\":{\"allowed\":false,\"refusals\":[{\"code\":\"holder_busy\",\"message\":\"busy\"}]}}}}\n");
+        let args = object([
+            ("expected_pid", json!(7)),
+            ("request_id", json!("6f1c1f9e-2d0b-4f7e-9a51-0d5c3a8e7b10")),
+        ]);
+        let error = CCCCClient::new(endpoint)
+            .call("shutdown_preserving_agents", args)
+            .expect_err("refused");
+        match error {
+            Error::Daemon(error) => {
+                assert_eq!(error.code, "keep_preflight_refused");
+                assert_eq!(error.details["shutdown_requested"], json!(false));
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+        // server_once accepts exactly one request: no fallback `shutdown` was sent.
+        let request: Value = serde_json::from_str(&server.join().unwrap()).unwrap();
+        assert_eq!(request["op"], json!("shutdown_preserving_agents"));
+        assert_eq!(request["args"]["expected_pid"], json!(7));
+    }
+
+    #[test]
     fn call_raw_rejects_an_unsupported_response_version() {
         let (endpoint, server) = server_once("{\"v\":2,\"ok\":true,\"result\":{}}\n");
         let error = CCCCClient::new(endpoint)
