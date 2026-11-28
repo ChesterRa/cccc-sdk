@@ -21,13 +21,12 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24.19.0"
           registry-url: "https://registry.npmjs.org"
 
-      # Trusted Publishing needs npm >= 11.5.1; Node 20 ships npm 10.
-      - name: Upgrade npm for Trusted Publishing
+      - name: Report Node and npm versions
         run: |
-          npm install -g npm@11
+          node --version
           npm --version
 
       - name: Validate version

@@ -94,6 +94,59 @@ class Contract0461(unittest.TestCase):
                         self.client().assert_compatible(require_ops=[op])
                     self.assertEqual([c.kwargs["request"]["op"] for c in call.call_args_list], ["ping"])
 
+    def test_actor_list_preserves_external_session_kind(self):
+        result = {"actors": [
+            {"id": "remote-pi", "runtime": "pi", "external_session_kind": "device"},
+            {"id": "managed", "runtime": "claude"},
+        ]}
+        with patch("cccc_sdk.client.call_daemon", return_value=ok(result)) as call:
+            self.assertEqual(self.client().actor_list("g_fixture"), result)
+        self.assertEqual(call.call_args.kwargs["request"]["args"], {"group_id": "g_fixture"})
+
+    def test_exact_read_preserves_sender_notice_obligations(self):
+        result = {"messages": [{
+            "id": "ev_notice", "kind": "system.notify", "by": "system",
+            "data": {"kind": "reply_sender_notice", "target_actor_id": "lead", "context": {
+                "source_event_ids": ["ev_request"],
+                "obligations": [{
+                    "recipient_actor_id": "peer",
+                    "recipient_actor_created_at": "2026-11-24T00:00:00Z",
+                    "source_event_id": "ev_request",
+                    "accepted_at": "2026-11-24T00:01:00Z",
+                }],
+            }},
+        }], "has_more": False, "delivery_text": None}
+        args = {"group_id": "g_fixture", "actor_id": "lead", "event_id": "ev_notice", "by": "lead"}
+        with patch("cccc_sdk.client.call_daemon", return_value=ok(result)) as call:
+            self.assertEqual(self.client().message_history_exact(**args), result)
+        self.assertEqual(call.call_args.kwargs["request"], {"v": 1, "op": "message_history", "args": args})
+
+    def test_removed_request_counts_are_preserved_when_present(self):
+        prior = {"actor_id": "peer", "event": {"id": "ev_remove", "kind": "actor.remove"}}
+        current = {**prior, "reply_cleanup": {"closed": 2, "failed": 1}}
+        for result in (current, prior):
+            with self.subTest(result=result), patch("cccc_sdk.client.call_daemon", return_value=ok(result)) as call:
+                self.assertEqual(self.client().actor_remove(group_id="g_fixture", actor_id="peer"), result)
+                self.assertEqual(call.call_args.kwargs["request"], {
+                    "v": 1, "op": "actor_remove",
+                    "args": {"group_id": "g_fixture", "actor_id": "peer", "by": "user"},
+                })
+
+    def test_generic_reads_preserve_removal_cancellation_metadata(self):
+        status = {"statuses": {"ev_request": {"user_request": {
+            "question": "valid", "requester": "unavailable", "cancel_reason": "requester_removed",
+        }}}}
+        cancellation = {"events": [{"by": "system", "kind": "chat.reply_request.cancelled", "data": {
+            "source_event_id": "ev_request", "reason": "requester_removed", "actor_id": "peer",
+        }}]}
+        for op, args, result in (
+            ("ledger_statuses", {"group_id": "g_fixture", "event_ids": ["ev_request"]}, status),
+            ("ledger_tail", {"group_id": "g_fixture"}, cancellation),
+        ):
+            with self.subTest(op=op), patch("cccc_sdk.client.call_daemon", return_value=ok(result)) as call:
+                self.assertEqual(self.client().call(op, args), result)
+                self.assertEqual(call.call_args.kwargs["request"], {"v": 1, "op": op, "args": args})
+
 
 if __name__ == "__main__":
     unittest.main()

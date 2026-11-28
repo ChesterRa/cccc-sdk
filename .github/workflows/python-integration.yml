@@ -45,7 +45,7 @@ jobs:
         with:
           node-version: "24.19.0"
 
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.91.0
 
       - uses: Swatinem/rust-cache@v2
         with:

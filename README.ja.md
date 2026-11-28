@@ -4,6 +4,8 @@
 
 [English](README.md) | [中文](README.zh-CN.md) | **日本語**
 
+0.4.57 から 0.4.61 までの daemon の変更点は、[0.4.59 の変更点（英語）](spec/SDK_0459_MIGRATION.md)と [0.4.60 の変更点（英語）](spec/SDK_0460_MIGRATION.md)をご覧ください。
+
 > ステータス：**CCCC Daemon IPC v1 向けの contract-first SDK**。`main` のソース
 > パッケージは現在の CCCC daemon 契約を対象とします。公開は別の release
 > 手順です。範囲は `CHANGELOG.md` と `spec/ADAPTATION_PLAN.md` を参照してください。

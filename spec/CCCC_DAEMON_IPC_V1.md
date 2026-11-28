@@ -4813,12 +4813,13 @@ Args:
 Notes:
 - A foreman MAY remove a peer but MUST NOT remove itself; a peer MAY remove itself. User and system removal remain allowed. In CCCC, the first visible Actor is the foreman, so removing it promotes the next visible Actor, if any. The daemon emits `group.foreman_change` with `{from: actor_id, to: successor_id | null}` after the committed removal; the actor list remains the authority for role selection.
 - Planned and active tasks clear `assignee` and/or `handoff_to` when the corresponding field names the removed Actor, preserving their status, content and references to other Actors. Finished and archived task references remain historical. The removed Actor's existing `agent_state` is cleared through `agent_state.clear` (both `hot` and `warm`), so its working context does not carry into a later registration with the same ID. The cleanup is recorded as `context.sync`; failure of this post-commit cleanup is logged without undoing the Actor removal.
+- After `actor.remove` is committed, the daemon cancels this Group's open local reply requests from the removed Actor ID as specified in CCCS §6.3. Each `chat.reply_request.cancelled` is written by `system` with `source_event_id`, `reason: "requester_removed"` and `actor_id`. The result reports the number of recorded cancellations and the number of cleanup failures. Failure to read the requests counts as one cleanup failure. The daemon logs failures and continues processing other requests after a failed write. Cleanup failure does not undo the committed removal.
 - Removing an actor ends that actor id's current generation. Actor-generation-scoped browser target, bootstrap, delivery receipt, delivery preference, and persisted runner/turn state MUST be retired before the operation reports success. A shared provider login profile MAY remain.
 - Every Web Model binding and pending pairing belonging to the removed Actor generation MUST be retired before success. Shared connector credentials and other Actors remain intact. Re-adding the same Actor ID MUST NOT restore an earlier generation’s authority.
 
 Result:
 ```ts
-{ actor_id: string; event: CCCSEventV1 }
+{ actor_id: string; event: CCCSEventV1; reply_cleanup: { closed: number; failed: number } }
 ```
 
 #### `actor_start` / `actor_stop` / `actor_restart`
@@ -5930,6 +5931,7 @@ Read events from one Group without delivering messages or creating runtime work.
   group_id: string
   kind?: "all" | "chat" | "notify" // default all
   q?: string                     // case-insensitive text search; default empty
+  task_id?: string               // a task ID in T<number> format
   by?: string                    // exact event.by filter; empty means unrestricted
   by_any?: string[]              // OR of concrete event.by identities; empty/omitted means unrestricted
   to?: string                    // exact member of event.data.to
@@ -5948,7 +5950,15 @@ Filters combine with AND; `by_any` matches any identity in its set. Both sender
 filters may be used together, in which case both must match. Entries in `by_any`
 MUST be nonblank strings; invalid collections return `invalid_args`.
 Recipient filtering matches a stored recipient identity; it does not expand roles or
-selectors. Events without that recipient do not match. Timestamp bounds compare
+selectors. Events without that recipient do not match. For the task filter, a
+non-empty string in `data.src_group_id` or `data.src_instance_id`, or an
+`event.by` starting with `group_bridge:`, identifies an inbound copy and
+excludes it. Original messages with only destination fields are eligible.
+The filter matches eligible chat messages with that exact structured
+`task_ref` or the ID in the message's own `data.text`, ignoring ASCII case
+for text. Text matches must be bounded by the start or end of the text or
+by characters other than ASCII letters, digits and underscore.
+Timestamp bounds compare
 instants (including offsets), not timestamp strings. Invalid or blank filter
 values and a lower bound later than the upper bound return `invalid_args`.
 Null or omitted filters are unrestricted. With a time bound, an event with an
@@ -5973,6 +5983,7 @@ user_request: {
   requester: "available" | "unavailable" | "unknown" | "unsupported"
   reply_event_id?: string     // the reply that closed the user's request
   reply_by?: "user" | "svc:chet" // that reply's recorded author
+  cancel_reason?: "requester_removed" // the winning cancel was recorded by the daemon on removal
   reply_route?: "composer"    // with "unsupported": answer with an ordinary reply
 }
 ```
@@ -6837,7 +6848,11 @@ Count the user's open requests per Group.
 
 Args:
 ```ts
-{ by?: "user"; group_ids?: string[] } // omitted: every Group
+{
+  by?: "user"
+  group_ids?: string[]            // omitted: every Group
+  include_chet_breakdown?: boolean // admin/unbound user only; default false
+}
 ```
 
 Result:
@@ -6845,7 +6860,26 @@ Result:
 {
   as_of: string
   groups: (
-    | { group_id: string; state: "fresh"; pending: number; oldest_ts: string | null; revision: string; as_of: string }
+    | {
+        group_id: string
+        state: "fresh"
+        pending: number
+        oldest_ts: string | null
+        revision: string
+        as_of: string
+        chet_breakdown?:          // present only when include_chet_breakdown=true and unattended mode is enabled (or unreadable)
+          | {
+              state: "fresh"
+              needs_user: number
+              waiting: number
+              waiting_unregistered: number
+              dispatched_input_ids: string[]
+            }
+          | {
+              state: "unknown"
+              error: "unattended_unreadable" | "chet_history_unreadable"
+            }
+      }
     | { group_id: string; state: "unknown"; pending: null; error: "group_not_found" | "unreadable"; as_of: string }
   )[]
 }
@@ -6856,9 +6890,17 @@ incremental projection as `user_reply_requests`; polling reads only what was
 appended since the last query. `revision` changes whenever the Group's ledger
 sources change. A Group that cannot be read, including one with a damaged
 record, is `unknown`, never `pending: 0`.
-Callers other than the user are refused. The Web port passes the Groups the
-principal may open and refuses both reads, as well as the answer, in
-read-only (exhibit) mode.
+Callers other than the user are refused. Passing a non-boolean
+`include_chet_breakdown` fails with `invalid_args`; passing
+`include_chet_breakdown: true` with any Actor binding (`_cccc_*_binding`) is
+refused with `permission_denied`. When unattended mode is off, `chet_breakdown`
+is omitted and Chet history is not read. A `chet_breakdown` error (`unknown`)
+never degrades the outer Group `state` or `pending` count. The Web port passes
+the Groups the principal may open, requests `include_chet_breakdown` only for
+administrators, folds `dispatched_input_ids` against live in-memory Chet status
+into an `unattended` summary (`needs_user`, `with_chet`, `unknown`), always
+strips `chet_breakdown` before returning HTTP responses, and refuses both reads
+and answers in read-only (exhibit) mode.
 
 #### `message_deliver`
 

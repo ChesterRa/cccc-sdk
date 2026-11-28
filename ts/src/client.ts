@@ -10,6 +10,7 @@ import type {
   CCCCClientOptions,
   CompatibilityOptions,
   ActorAddOptions,
+  ActorRemoveResult,
   ActorUpdateOptions,
   GroupResetOptions,
   ActorEnvPrivateUpdateOptions,
@@ -592,8 +593,8 @@ export class CCCCClient {
   /**
    * Remove actor
    */
-  async actorRemove(groupId: string, actorId: string, by = 'user'): Promise<Record<string, unknown>> {
-    return this.call('actor_remove', { group_id: groupId, actor_id: actorId, by });
+  async actorRemove(groupId: string, actorId: string, by = 'user'): Promise<ActorRemoveResult> {
+    return this.call('actor_remove', { group_id: groupId, actor_id: actorId, by }) as Promise<ActorRemoveResult>;
   }
 
   /**

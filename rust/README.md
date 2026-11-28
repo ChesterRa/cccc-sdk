@@ -9,6 +9,11 @@ operations, including `shutdown_preserving_agents` (never fall back to
 `shutdown` on `unknown_op` or `unsupported_platform`), use generic `call`. See
 the [0.4.61 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0461_MIGRATION.md).
 
+For runtime state and session replacement, see the
+[0.4.59 daemon changes](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0459_MIGRATION.md).
+For Chet answers, exact-read status and delivery evidence, see the
+[0.4.60 daemon changes](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0460_MIGRATION.md).
+
 External-call results keep `state_update_skipped` and its reason, and daemon
 errors keep their uncertainty details. These do not request automatic replay.
 The new personal reply-template operations, including changes to built-in

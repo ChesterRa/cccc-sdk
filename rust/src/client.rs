@@ -985,6 +985,141 @@ mod tests {
     }
 
     #[test]
+    fn generic_call_preserves_reply_request_cleanup() {
+        let fixtures = [
+            (
+                "actor_remove",
+                json!({"group_id":"g_fixture","actor_id":"peer","by":"user"}),
+                concat!(
+                    r#"{"v":1,"ok":true,"result":{"actor_id":"peer","event":{"id":"ev_remove","kind":"actor.remove"},"#,
+                    r#""reply_cleanup":{"closed":2,"failed":1}}}"#,
+                    "\n",
+                ),
+            ),
+            (
+                "ledger_statuses",
+                json!({"group_id":"g_fixture","event_ids":["ev_request"]}),
+                concat!(
+                    r#"{"v":1,"ok":true,"result":{"statuses":{"ev_request":{"user_request":{ "#,
+                    r#""question":"valid","requester":"unavailable","cancel_reason":"requester_removed"}}}}}"#,
+                    "\n",
+                ),
+            ),
+            (
+                "ledger_tail",
+                json!({"group_id":"g_fixture"}),
+                concat!(
+                    r#"{"v":1,"ok":true,"result":{"events":[{"by":"system","kind":"chat.reply_request.cancelled","data":{ "#,
+                    r#""source_event_id":"ev_request","reason":"requester_removed","actor_id":"peer"}}]}}"#,
+                    "\n",
+                ),
+            ),
+        ];
+        for (op, args, response) in fixtures {
+            let (endpoint, server) = server_once(response);
+            let result = CCCCClient::new(endpoint)
+                .call(op, args.as_object().expect("request arguments").clone())
+                .expect("successful call");
+            let envelope: Value = serde_json::from_str(response).expect("fixture response");
+            assert_eq!(Value::Object(result), envelope["result"], "{op}");
+            let request: Value =
+                serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+            assert_eq!(request, json!({"v":1,"op":op,"args":args}));
+        }
+    }
+
+    #[test]
+    fn generic_call_keeps_0459_result_fields() {
+        for (op, response, expected) in [
+            (
+                "runtime_hermes_mcp_test",
+                "{\"v\":1,\"ok\":true,\"result\":{\"ok\":true,\"applicable\":false,\"mcp\":\"injected_per_session\",\"message\":\"per session\"}}\n",
+                json!({"ok":true,"applicable":false,"mcp":"injected_per_session","message":"per session"}),
+            ),
+            (
+                "actor_start",
+                "{\"v\":1,\"ok\":true,\"result\":{\"actor\":{\"id\":\"peer\"},\"runtime_session_replaced\":{\"at\":\"2026-11-22T00:00:00Z\",\"reasons\":[\"saved_session_missing\"],\"message\":\"new\"}}}\n",
+                json!({"actor":{"id":"peer"},"runtime_session_replaced":{"at":"2026-11-22T00:00:00Z","reasons":["saved_session_missing"],"message":"new"}}),
+            ),
+            (
+                "actor_list",
+                "{\"v\":1,\"ok\":true,\"result\":{\"actors\":[{\"id\":\"peer\",\"runtime\":\"claude\",\"enabled\":true,\"role\":\"peer\"}]}}\n",
+                json!({"actors":[{"id":"peer","runtime":"claude","enabled":true,"role":"peer"}]}),
+            ),
+        ] {
+            let (endpoint, server) = server_once(response);
+            let result = CCCCClient::new(endpoint)
+                .call(op, Map::new())
+                .expect("0.4.59 result");
+            assert_eq!(Value::Object(result), expected, "{op}");
+            let request: Value =
+                serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+            assert_eq!(request, json!({"v":1,"op":op,"args":{}}));
+        }
+    }
+
+    #[test]
+    fn generic_call_keeps_0460_result_fields() {
+        for (op, args, response, expected) in [
+            (
+                "unattended_get",
+                json!({}),
+                "{\"v\":1,\"ok\":true,\"result\":{\"unattended\":{\"enabled\":true,\"since\":\"2026-11-23T00:00:00Z\"}}}\n",
+                json!({"unattended":{"enabled":true,"since":"2026-11-23T00:00:00Z"}}),
+            ),
+            (
+                "ledger_statuses",
+                json!({"group_id":"g_1","event_ids":["ev_request","ev_send"]}),
+                "{\"v\":1,\"ok\":true,\"result\":{\"statuses\":{\"ev_request\":{\"obligation_status\":{\"user\":{\"read\":false,\"replied\":true}},\"user_request\":{\"question\":\"valid\",\"requester\":\"available\",\"reply_event_id\":\"ev_answer\",\"reply_by\":\"svc:chet\"}},\"ev_send\":{\"obligation_status\":{\"peer\":{\"delivery_state\":\"accepted\",\"delivery_evidence\":\"terminal_written\"},\"reviewer\":{\"delivery_state\":\"\",\"waiting_reason\":\"group_paused\"}}}}}}\n",
+                json!({"statuses":{"ev_request":{"obligation_status":{"user":{"read":false,"replied":true}},"user_request":{"question":"valid","requester":"available","reply_event_id":"ev_answer","reply_by":"svc:chet"}},"ev_send":{"obligation_status":{"peer":{"delivery_state":"accepted","delivery_evidence":"terminal_written"},"reviewer":{"delivery_state":"","waiting_reason":"group_paused"}}}}}),
+            ),
+        ] {
+            let (endpoint, server) = server_once(response);
+            let args = args.as_object().expect("args").clone();
+            let result = CCCCClient::new(endpoint)
+                .call(op, args.clone())
+                .expect("0.4.60 result");
+            assert_eq!(Value::Object(result), expected, "{op}");
+            let request: Value =
+                serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+            assert_eq!(request, json!({"v":1,"op":op,"args":Value::Object(args)}));
+        }
+    }
+
+    #[test]
+    fn helpers_keep_0461_result_fields() {
+        let (endpoint, server) = server_once(
+            "{\"v\":1,\"ok\":true,\"result\":{\"actors\":[{\"id\":\"remote-pi\",\"runtime\":\"pi\",\"enabled\":true,\"external_session_kind\":\"device\"},{\"id\":\"peer\",\"runtime\":\"claude\",\"enabled\":true}]}}\n",
+        );
+        let result = CCCCClient::new(endpoint)
+            .call("actor_list", object([("group_id", json!("g_1"))]))
+            .expect("0.4.61 actor list");
+        assert_eq!(
+            Value::Object(result),
+            json!({"actors":[{"id":"remote-pi","runtime":"pi","enabled":true,"external_session_kind":"device"},{"id":"peer","runtime":"claude","enabled":true}]})
+        );
+        server.join().expect("server");
+
+        let (endpoint, server) = server_once(
+            "{\"v\":1,\"ok\":true,\"result\":{\"messages\":[{\"id\":\"ev_notice\",\"kind\":\"system.notify\",\"by\":\"system\",\"data\":{\"kind\":\"reply_sender_notice\",\"target_actor_id\":\"lead\",\"context\":{\"source_event_ids\":[\"ev_request\"],\"obligations\":[{\"recipient_actor_id\":\"peer\",\"recipient_actor_created_at\":\"2026-11-24T00:00:00Z\",\"source_event_id\":\"ev_request\",\"accepted_at\":\"2026-11-24T00:01:00Z\"}]}}}],\"has_more\":false,\"delivery_text\":null}}\n",
+        );
+        let result = CCCCClient::new(endpoint)
+            .message_history_exact("g_1", "lead", "ev_notice", "lead")
+            .expect("0.4.61 sender notice");
+        assert_eq!(
+            result["messages"][0]["data"]["context"]["obligations"],
+            json!([{"recipient_actor_id":"peer","recipient_actor_created_at":"2026-11-24T00:00:00Z","source_event_id":"ev_request","accepted_at":"2026-11-24T00:01:00Z"}])
+        );
+        let request: Value =
+            serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+        assert_eq!(request["op"], "message_history");
+        assert_eq!(
+            request["args"],
+            json!({"group_id":"g_1","actor_id":"lead","event_id":"ev_notice","by":"lead"})
+        );
+    }
+
+    #[test]
     fn sends_a_valid_ping_envelope() {
         let (endpoint, server) = server_once(
             "{\"v\":1,\"ok\":true,\"result\":{\"version\":\"0.4.33\",\"implementation\":\"rust\",\"ipc_v\":1,\"capabilities\":{}}}\n",

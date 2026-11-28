@@ -1,9 +1,8 @@
 # CCCC SDK adaptation boundary
 
-Target: CCCC **0.4.61**, with its release revision recorded in [core.json](core.json).
-Python, TypeScript/npm and Rust packages all use **0.4.61**. Publication is a
-separate explicit action; a source checkout or candidate artifact is not a
-registry release.
+The Python, TypeScript/npm and Rust manifests use **0.4.61**. The reviewed core
+revision used by this source tree's compatibility checks is recorded in
+[core.json](core.json).
 
 ## Product boundary
 
@@ -12,16 +11,38 @@ independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
 
+## Unreleased removal and task search changes
+
+`actor_remove` adds `reply_cleanup` with `closed` and `failed` counts. A system
+`chat.reply_request.cancelled` event with `data.reason: "requester_removed"`
+identifies the removed requester in `data.actor_id`. A winning removal
+cancellation projects `user_request.cancel_reason` in `ledger_statuses` and
+`_user_request.cancel_reason` on decorated ledger events. Plain cancellations
+and already recorded answers retain their existing fields. Python and Rust
+pass the new data through, and TypeScript describes it in the existing Actor
+removal and event types.
+
+The daemon adds an optional `task_id` filter to `ledger_search`. Use it through
+the SDK's generic `call`. Task searches exclude inbound copies, including
+copies carrying structured task references. A source event carrying only
+destination fields remains eligible. The daemon also supports
+`include_chet_breakdown` on `pending_user_replies_summary`.
+See the [Daemon IPC standard](CCCC_DAEMON_IPC_V1.md).
+
 ## 0.4.61 alignment
 
-The CCCS, IPC and Connect mirrors and core pin match the reviewed 0.4.61
-release; Context Ops is unchanged. `CCCC_SESSION_OWNER_V1.md` is private to the
+The SDK v0.4.61 tag pins the reviewed 0.4.61 core release. `CCCC_SESSION_OWNER_V1.md` is private to the
 daemon and its session owners and is not mirrored. Hermes helpers drop the
 removed arguments. Python and TypeScript add the shutdown fences and a
 `shutdown_preserving_agents` helper with no fallback to `shutdown`; Rust uses
 generic calls. Chet `reply.answer` needs a host-supplied origin, so reply helpers
 keep `text` required. Other new operations use generic calls and stay outside
 the safe probe set. See [migration guidance](SDK_0461_MIGRATION.md).
+
+The [0.4.60](SDK_0460_MIGRATION.md) notes cover Chet answers, exact-read
+obligation status and delivery evidence. The [0.4.59](SDK_0459_MIGRATION.md)
+notes cover unobservable runtime state, session replacement and Hermes
+per-session injection. The released SDK includes these daemon changes.
 
 ## 0.4.57 alignment
 

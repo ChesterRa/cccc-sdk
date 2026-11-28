@@ -5,9 +5,9 @@ TypeScript (`ts/`, npm), and Rust (`rust/`, crates.io). All are named `cccc-sdk`
 
 ## Version and contract policy
 
-All three packages use the target CCCC release number: **0.4.61** for this
-version. `spec/core.json` pins the reviewed CCCC 0.4.61 release commit and
-the mirrored standards come from that revision.
+All three manifests use **0.4.61**. `spec/core.json` pins the reviewed core
+revision for this source tree, and the mirrored standards come from that
+revision. The published SDK v0.4.61 tag pins the core v0.4.61 release.
 Equal versions do not imply equal helper coverage; runtime
 compatibility uses IPC version, capabilities and safe
 operation probes, not an exact daemon-version requirement.
@@ -22,7 +22,9 @@ Review contract changes before copying the standards:
 python3 scripts/check_release_versions.py
 ```
 
-The adjacent checkout must match the intended core revision. The version checker
+The adjacent checkout must match the intended core revision. Make the pinned
+commit reachable from the core repository before pushing an updated SDK pin.
+The version checker
 also compares a stable `vX.Y.Z` tag when `GITHUB_REF` is set. Supported-release CI
 fails on a mismatch with the pinned standards; nightly upstream-main drift is a
 separate maintenance warning and downloadable diff.

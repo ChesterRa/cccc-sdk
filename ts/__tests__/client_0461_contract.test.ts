@@ -105,3 +105,66 @@ it('new 0.4.58-0.4.61 operations are never probed with empty arguments', async (
     });
   }
 });
+
+it('keeps Hermes MCP guidance, session replacement reports and unobservable actor rows', async () => {
+  const results: Record<string, Record<string, unknown>> = {
+    runtime_hermes_mcp_test: { ok: true, applicable: false, mcp: 'injected_per_session', message: 'per session' },
+    actor_start: {
+      actor: { id: 'peer' },
+      runtime_session_replaced: { at: '2026-11-22T00:00:00Z', reasons: ['saved_session_missing'], message: 'Started a new conversation.' },
+    },
+    actor_list: { actors: [{ id: 'peer', runtime: 'claude', effective_working_state: 'unknown' }] },
+  };
+  await fixture(request => ({ v: 1, ok: true, result: results[String(request['op'])] }), async (client, calls) => {
+    assert.deepEqual(await client.runtimeHermesMcpTest(), results['runtime_hermes_mcp_test']);
+    assert.deepEqual(calls[0]?.['args'], {});
+    assert.deepEqual(await client.actorStart('g_fixture', 'peer'), results['actor_start']);
+    assert.deepEqual(await client.actorList('g_fixture'), results['actor_list']);
+  });
+});
+
+it('keeps device session kinds and sender notice obligations', async () => {
+  const results: Record<string, Record<string, unknown>> = {
+    actor_list: { actors: [
+      { id: 'remote-pi', runtime: 'pi', external_session_kind: 'device' },
+      { id: 'managed', runtime: 'claude' },
+    ] },
+    message_history: { messages: [{
+      id: 'ev_notice', kind: 'system.notify', by: 'system',
+      data: { kind: 'reply_sender_notice', target_actor_id: 'lead', context: {
+        source_event_ids: ['ev_request'],
+        obligations: [{ recipient_actor_id: 'peer', recipient_actor_created_at: '2026-11-24T00:00:00Z',
+          source_event_id: 'ev_request', accepted_at: '2026-11-24T00:01:00Z' }],
+      } },
+    }], has_more: false, delivery_text: null },
+  };
+  await fixture(request => ({ v: 1, ok: true, result: results[String(request['op'])] }), async (client, calls) => {
+    assert.deepEqual(await client.actorList('g_fixture'), results['actor_list']);
+    const exact = await client.messageHistoryExact({ groupId: 'g_fixture', actorId: 'lead', eventId: 'ev_notice', by: 'lead' });
+    assert.deepEqual(exact, results['message_history']);
+    assert.deepEqual(calls[1]?.['args'], { group_id: 'g_fixture', actor_id: 'lead', event_id: 'ev_notice', by: 'lead' });
+  });
+});
+
+it('preserves removal cleanup counts, cancellation reasons and source IDs', async () => {
+  const priorRemoval = { actor_id: 'peer', event: { id: 'ev_remove', kind: 'actor.remove' } };
+  const currentRemoval = { ...priorRemoval, reply_cleanup: { closed: 2, failed: 1 } };
+  const status = { statuses: { ev_request: { user_request: {
+    question: 'valid', requester: 'unavailable', cancel_reason: 'requester_removed',
+  } } } };
+  const cancellation = { events: [{ by: 'system', kind: 'chat.reply_request.cancelled', data: {
+    source_event_id: 'ev_request', reason: 'requester_removed', actor_id: 'peer',
+  } }] };
+  for (const removal of [currentRemoval, priorRemoval]) {
+    const results: Record<string, Record<string, unknown>> = {
+      actor_remove: removal, ledger_statuses: status, ledger_tail: cancellation,
+    };
+    await fixture(request => ({ v: 1, ok: true, result: results[String(request['op'])] }), async (client, calls) => {
+      const result = await client.actorRemove('g_fixture', 'peer');
+      assert.deepEqual(result, removal);
+      assert.deepEqual(calls[0]?.['args'], { group_id: 'g_fixture', actor_id: 'peer', by: 'user' });
+      assert.deepEqual(await client.call('ledger_statuses', { group_id: 'g_fixture', event_ids: ['ev_request'] }), status);
+      assert.deepEqual(await client.call('ledger_tail', { group_id: 'g_fixture' }), cancellation);
+    });
+  }
+});

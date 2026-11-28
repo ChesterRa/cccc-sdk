@@ -5,6 +5,8 @@ current arguments (MCP is injected per session), `shutdown` accepts PID/request
 fences, and `shutdown_preserving_agents` never falls back to `shutdown`. New
 operations use generic calls.
 [0.4.61 migration](spec/SDK_0461_MIGRATION.md) ·
+[0.4.60 daemon changes](spec/SDK_0460_MIGRATION.md) ·
+[0.4.59 daemon changes](spec/SDK_0459_MIGRATION.md) ·
 0.4.57 aligned the mirrored contracts with staged capability operations and personal
 reply templates. External-call results and structured error details are preserved;
 a skipped state write is not a reason to replay the call. Reply templates and

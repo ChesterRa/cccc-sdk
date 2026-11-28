@@ -4,6 +4,8 @@
 
 [English](README.md) | **中文** | [日本語](README.ja.md)
 
+0.4.57 到 0.4.61 之间的核心变化，见 [0.4.59 daemon 变更（英文）](spec/SDK_0459_MIGRATION.md)和 [0.4.60 daemon 变更（英文）](spec/SDK_0460_MIGRATION.md)。
+
 > 状态：**面向 CCCC Daemon IPC v1 的契约优先 SDK**。`main` 上的源码包面向
 > 当前 CCCC daemon 契约。发布仍是独立的 release 步骤。具体范围见 `CHANGELOG.md`
 > 与 `spec/ADAPTATION_PLAN.md`。

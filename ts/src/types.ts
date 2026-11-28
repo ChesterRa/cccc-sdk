@@ -89,6 +89,19 @@ export interface CCCSEvent {
   scope_key?: string;
   by?: string;
   data: Record<string, unknown>;
+  /** Projection on ledger reads that request obligation status. */
+  _user_request?: UserReplyRequestStatus;
+}
+
+/** In-place answer metadata from `ledger_statuses.user_request`. */
+export interface UserReplyRequestStatus {
+  question: 'valid' | 'none' | 'unavailable';
+  requester: 'available' | 'unavailable' | 'unknown' | 'unsupported';
+  reply_event_id?: string;
+  reply_by?: 'user' | 'svc:chet';
+  reply_route?: 'composer';
+  /** Present when a system cancellation after Actor removal closed the obligation. */
+  cancel_reason?: 'requester_removed';
 }
 
 // ============================================================
@@ -184,6 +197,14 @@ export interface ChatCrossGroupReceiptEventData {
   status?: string;
 }
 
+/** Data payload for `chat.reply_request.cancelled` events. */
+export interface ChatReplyRequestCancelledEventData {
+  source_event_id: string;
+  reason?: 'requester_removed';
+  /** The removed requester, present with `requester_removed`. */
+  actor_id?: string;
+}
+
 /** Data payload for `notify.reminder` events */
 export interface NotifyReminderEventData {
   rule_id: string;
@@ -209,6 +230,12 @@ export interface MailReadEvent extends CCCSEvent {
 export interface ChatCrossGroupReceiptEvent extends CCCSEvent {
   kind: 'chat.cross_group_receipt';
   data: ChatCrossGroupReceiptEventData & Record<string, unknown>;
+}
+
+/** A reply-request cancellation with strongly-typed data. */
+export interface ChatReplyRequestCancelledEvent extends CCCSEvent {
+  kind: 'chat.reply_request.cancelled';
+  data: ChatReplyRequestCancelledEventData & Record<string, unknown>;
 }
 
 /** Type guard: is this event a chat.message? */
@@ -1620,6 +1647,13 @@ export interface ActorInfo {
   runtime_session_replaced_reasons?: string[] | null;
   updated_at?: string;
   created_at?: string;
+}
+
+/** Result of `actor_remove`. Daemons before removal cleanup omit its counts. */
+export interface ActorRemoveResult extends Record<string, unknown> {
+  actor_id: string;
+  event: CCCSEvent;
+  reply_cleanup?: { closed: number; failed: number };
 }
 
 /** Scope descriptor */

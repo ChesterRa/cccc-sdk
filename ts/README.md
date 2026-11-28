@@ -7,6 +7,11 @@ MCP per session, `shutdown` accepts optional PID/request fences, and
 `shutdownPreservingAgents` never falls back to `shutdown`. New operations use generic calls;
 see the [0.4.61 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0461_MIGRATION.md).
 
+For runtime state and session replacement, see the
+[0.4.59 daemon changes](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0459_MIGRATION.md).
+For Chet answers, exact-read status and delivery evidence, see the
+[0.4.60 daemon changes](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0460_MIGRATION.md).
+
 In 0.4.57, staged external-call results and structured error details still pass
 through unchanged, now covered by regression tests. The personal reply-template
 operations use one ordered list of personal and default replies through generic calls.
@@ -327,7 +332,7 @@ await client.groupReset({ groupId, confirmGroupId: groupId });
 // Hermes runtime setup diagnostics and MCP preparation
 const status = await client.runtimeHermesStatus();
 await client.runtimeHermesPrepare({ cwd: '.' }); // removes a legacy cccc entry
-await client.runtimeHermesMcpTest({ groupId, actorId: 'hermes-1' });
+await client.runtimeHermesMcpTest();
 
 // Cross-tab Voice Secretary recording guard
 const lease = await client.assistantVoiceRecordingLease({

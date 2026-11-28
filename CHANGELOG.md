@@ -5,6 +5,17 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## Unreleased
 
+Targets the CCCC 0.4.62 release.
+
+- Pass through the counts from `actor_remove.reply_cleanup` and the removal
+  reason on cancelled reply requests.
+- Document the new optional `ledger_search.task_id` filter and its exclusion of
+  inbound copies.
+- Add migration notes for the intervening daemon changes and correct the Hermes
+  change date and `invalid_question` guidance in the 0.4.61 guide.
+- Build the integration daemon with Rust 1.91 and run npm release jobs with
+  Node 24.19.0 and its bundled npm.
+
 ## [0.4.61]
 
 - Align the CCCS, daemon IPC and Connect mirrors and core pin with CCCC 0.4.61
