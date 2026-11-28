@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Set
+from typing import Any, Dict, Iterable, List, Literal, Optional, Set
 
 from .client_0430_ops import CCCC0430OpsMixin
 from .client_0434_ops import CCCC0434OpsMixin
@@ -389,6 +389,34 @@ class CCCCClient(
         if profile_action:
             args["profile_action"] = str(profile_action)
         return self.call("actor_update", args)
+
+    def actor_avatar_update(
+        self,
+        *,
+        group_id: str,
+        actor_id: str,
+        mode: Literal["badge", "image", "default"],
+        initials: Optional[str] = None,
+        color: Optional[str] = None,
+        path: Optional[str] = None,
+        by: str = "user",
+    ) -> Dict[str, Any]:
+        """Set or reset an Actor's avatar.
+
+        User image paths must be absolute on the daemon's computer. Member
+        image paths must stay in the member's workspace.
+        """
+        args: Dict[str, Any] = {
+            "group_id": str(group_id),
+            "actor_id": str(actor_id),
+            "mode": mode,
+            "by": str(by),
+        }
+        if mode == "badge":
+            args.update(_compact({"initials": initials, "color": color}))
+        elif mode == "image" and path is not None:
+            args["path"] = str(path)
+        return self.call("actor_avatar_update", args)
 
     def actor_remove(self, *, group_id: str, actor_id: str, by: str = "user") -> Dict[str, Any]:
         return self.call("actor_remove", {"group_id": str(group_id), "actor_id": str(actor_id), "by": str(by)})

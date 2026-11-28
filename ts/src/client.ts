@@ -10,6 +10,8 @@ import type {
   CCCCClientOptions,
   CompatibilityOptions,
   ActorAddOptions,
+  ActorAvatarUpdateOptions,
+  ActorAvatarUpdateResult,
   ActorRemoveResult,
   ActorUpdateOptions,
   GroupResetOptions,
@@ -588,6 +590,27 @@ export class CCCCClient {
     if (options.profileId != null) args['profile_id'] = options.profileId;
     if (options.profileAction != null) args['profile_action'] = options.profileAction;
     return this.call('actor_update', args);
+  }
+
+  /**
+   * Set or reset an Actor's avatar.
+   * User image paths must be absolute on the daemon's computer. Member image
+   * paths must stay in the member's workspace.
+   */
+  async actorAvatarUpdate(options: ActorAvatarUpdateOptions): Promise<ActorAvatarUpdateResult> {
+    const args: Record<string, unknown> = {
+      group_id: options.groupId,
+      actor_id: options.actorId,
+      mode: options.mode,
+      by: options.by ?? 'user',
+    };
+    if (options.mode === 'badge') {
+      if (options.initials != null) args['initials'] = options.initials;
+      if (options.color != null) args['color'] = options.color;
+    } else if (options.mode === 'image') {
+      args['path'] = options.path;
+    }
+    return this.call('actor_avatar_update', args) as Promise<ActorAvatarUpdateResult>;
   }
 
   /**

@@ -89,6 +89,9 @@ export type {
   ReplyOptions,
   TaskListOptions,
   ActorAddOptions,
+  ActorAvatarBadgeColor,
+  ActorAvatarBadge,
+  ActorAvatarUpdateOptions,
   ActorUpdateOptions,
   GroupResetOptions,
   GroupPreambleSetOptions,
@@ -241,6 +244,7 @@ export type {
   ChatReplyRequestCancelledEvent,
   // B6: Strongly-typed result types.
   ActorInfo,
+  ActorAvatarUpdateResult,
   ActorRemoveResult,
   ScopeInfo,
   GroupInfo,

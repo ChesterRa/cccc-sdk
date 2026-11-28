@@ -153,6 +153,7 @@ export interface ChatMessageEventData {
   sender_title?: string | null;
   sender_runtime?: string | null;
   sender_avatar_path?: string | null;
+  sender_avatar_badge?: ActorAvatarBadge | null;
   src_instance_id?: string | null;
   src_instance_name?: string | null;
   src_group_title?: string | null;
@@ -501,6 +502,34 @@ export interface ActorUpdateOptions {
   profileAction?: 'convert_to_custom';
   by?: string;
 }
+
+/** Colors accepted by the daemon for an initials avatar. */
+export type ActorAvatarBadgeColor =
+  | 'slate'
+  | 'rust'
+  | 'amber'
+  | 'olive'
+  | 'teal'
+  | 'cobalt'
+  | 'plum'
+  | 'rose';
+
+/** The initials and palette color stored on an Actor or recorded in a message. */
+export interface ActorAvatarBadge {
+  text: string;
+  color: ActorAvatarBadgeColor;
+}
+
+/** Avatar updates use paths on the daemon's filesystem. */
+export type ActorAvatarUpdateOptions = {
+  groupId: string;
+  actorId: string;
+  by?: string;
+} & (
+  | { mode: 'badge'; initials?: string; color?: ActorAvatarBadgeColor }
+  | { mode: 'image'; path: string }
+  | { mode: 'default' }
+);
 
 /** Destructive clean replacement of a group; confirmation must equal groupId. */
 export interface GroupResetOptions {
@@ -1628,6 +1657,8 @@ export interface ActorInfo {
   role?: string;
   title?: string;
   enabled?: boolean;
+  avatar_asset_path?: string;
+  avatar_badge?: ActorAvatarBadge;
   /** Omitted (or null) when the member's session owner cannot be verified. */
   running?: boolean | null;
   pid?: number | null;
@@ -1647,6 +1678,12 @@ export interface ActorInfo {
   runtime_session_replaced_reasons?: string[] | null;
   updated_at?: string;
   created_at?: string;
+}
+
+/** Stored Actor and ledger event returned by the daemon after an avatar update. */
+export interface ActorAvatarUpdateResult extends Record<string, unknown> {
+  actor: ActorInfo;
+  event: CCCSEvent;
 }
 
 /** Result of `actor_remove`. Daemons before removal cleanup omit its counts. */

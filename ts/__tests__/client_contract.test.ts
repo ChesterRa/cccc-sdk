@@ -22,6 +22,44 @@ async function captureCall(
 }
 
 describe('CCCCClient newer CCCC operation wrappers', () => {
+  it('actorAvatarUpdate sends only the selected mode arguments', async () => {
+    const actor = { groupId: 'g1', actorId: 'peer' };
+    const args = { group_id: 'g1', actor_id: 'peer', by: 'user' };
+    const badge = await captureCall(client => client.actorAvatarUpdate({
+      ...actor, mode: 'badge', initials: 'Fe', color: 'rust',
+    }));
+    assert.deepEqual(badge, {
+      op: 'actor_avatar_update',
+      args: { ...args, mode: 'badge', initials: 'Fe', color: 'rust' },
+    });
+
+    const derived = await captureCall(client => client.actorAvatarUpdate({ ...actor, mode: 'badge' }));
+    assert.deepEqual(derived.args, { ...args, mode: 'badge' });
+
+    const image = await captureCall(client => client.actorAvatarUpdate({
+      ...actor, mode: 'image', path: './avatar.png', by: 'peer',
+    }));
+    assert.deepEqual(image.args, { ...args, mode: 'image', path: './avatar.png', by: 'peer' });
+
+    const reset = await captureCall(client => client.actorAvatarUpdate({ ...actor, mode: 'default' }));
+    assert.deepEqual(reset.args, { ...args, mode: 'default' });
+  });
+
+  it('actorAvatarUpdate returns the stored Actor and update event', async () => {
+    const client = await CCCCClient.create({
+      endpoint: { transport: 'tcp', host: '127.0.0.1', port: 9, path: '' },
+    });
+    const result = {
+      actor: { id: 'peer', avatar_badge: { text: 'Fe', color: 'rust' } },
+      event: { id: 'ev_avatar', kind: 'actor.update' },
+    };
+    client.callRaw = async () => ({ ok: true, result });
+    assert.deepEqual(
+      await client.actorAvatarUpdate({ groupId: 'g1', actorId: 'peer', mode: 'badge' }),
+      result,
+    );
+  });
+
   it('trackedSend maps to tracked_send with task metadata', async () => {
     const call = await captureCall((client) => client.trackedSend({
       groupId: 'g1',

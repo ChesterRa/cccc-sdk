@@ -1029,6 +1029,41 @@ mod tests {
     }
 
     #[test]
+    fn generic_call_preserves_avatar_and_sender_snapshot() {
+        let fixtures = [
+            (
+                "actor_avatar_update",
+                json!({"group_id":"g_fixture","actor_id":"peer","mode":"badge","initials":"Fe","color":"rust"}),
+                concat!(
+                    r#"{"v":1,"ok":true,"result":{"actor":{"id":"peer","avatar_badge":{"text":"Fe","color":"rust"}},"#,
+                    r#""event":{"id":"ev_avatar","kind":"actor.update"}}}"#,
+                    "\n",
+                ),
+            ),
+            (
+                "ledger_tail",
+                json!({"group_id":"g_fixture"}),
+                concat!(
+                    r#"{"v":1,"ok":true,"result":{"events":[{"kind":"chat.message","data":{"text":"Earlier"}},"#,
+                    r#"{"kind":"chat.message","data":{"text":"Later","sender_avatar_badge":{"text":"Fe","color":"rust"}}}]}}"#,
+                    "\n",
+                ),
+            ),
+        ];
+        for (op, args, response) in fixtures {
+            let (endpoint, server) = server_once(response);
+            let result = CCCCClient::new(endpoint)
+                .call(op, args.as_object().expect("request arguments").clone())
+                .expect("successful call");
+            let envelope: Value = serde_json::from_str(response).expect("fixture response");
+            assert_eq!(Value::Object(result), envelope["result"], "{op}");
+            let request: Value =
+                serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+            assert_eq!(request, json!({"v":1,"op":op,"args":args}));
+        }
+    }
+
+    #[test]
     fn generic_call_keeps_0459_result_fields() {
         for (op, response, expected) in [
             (

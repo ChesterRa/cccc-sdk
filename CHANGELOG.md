@@ -11,6 +11,10 @@ Targets the CCCC 0.4.62 release.
   reason on cancelled reply requests.
 - Document the new optional `ledger_search.task_id` filter and its exclusion of
   inbound copies.
+- Add Python and TypeScript helpers for setting or resetting member avatars.
+  TypeScript describes the optional `avatar_badge` on Actors and the
+  `sender_avatar_badge` snapshot on messages. Rust supports the operation
+  through its generic `call`.
 - Add migration notes for the intervening daemon changes and correct the Hermes
   change date and `invalid_question` guidance in the 0.4.61 guide.
 - Build the integration daemon with Rust 1.91 and run npm release jobs with
