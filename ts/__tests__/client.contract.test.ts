@@ -938,29 +938,13 @@ describe('cccc 0.4.18 runtime and voice ops', () => {
     assert.equal(calls[0]?.op, 'runtime_hermes_status');
     assert.deepEqual(calls[0]?.args, {});
 
-    await client.runtimeHermesPrepare({
-      cwd: '/repo',
-      autoEnableTools: true,
-      forceMcp: true,
-    });
+    await client.runtimeHermesPrepare({ cwd: '/repo' });
     assert.equal(calls[1]?.op, 'runtime_hermes_prepare');
-    assert.deepEqual(calls[1]?.args, {
-      cwd: '/repo',
-      auto_enable_tools: true,
-      force_mcp: true,
-    });
+    assert.deepEqual(calls[1]?.args, { cwd: '/repo' });
 
-    await client.runtimeHermesMcpTest({
-      cwd: '/repo',
-      groupId: 'g_1',
-      actorId: 'hermes-1',
-    });
+    await client.runtimeHermesMcpTest();
     assert.equal(calls[2]?.op, 'runtime_hermes_mcp_test');
-    assert.deepEqual(calls[2]?.args, {
-      cwd: '/repo',
-      group_id: 'g_1',
-      actor_id: 'hermes-1',
-    });
+    assert.deepEqual(calls[2]?.args, {});
 
     await client.assistantVoiceRecordingLease({
       groupId: 'g_1',

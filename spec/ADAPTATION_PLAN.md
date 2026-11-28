@@ -1,7 +1,7 @@
 # CCCC SDK adaptation boundary
 
-Target: CCCC **0.4.57**, with its release revision recorded in [core.json](core.json).
-Python, TypeScript/npm and Rust packages all use **0.4.57**. Publication is a
+Target: CCCC **0.4.61**, with its release revision recorded in [core.json](core.json).
+Python, TypeScript/npm and Rust packages all use **0.4.61**. Publication is a
 separate explicit action; a source checkout or candidate artifact is not a
 registry release.
 
@@ -11,6 +11,17 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.61 alignment
+
+The CCCS, IPC and Connect mirrors and core pin match the reviewed 0.4.61
+release; Context Ops is unchanged. `CCCC_SESSION_OWNER_V1.md` is private to the
+daemon and its session owners and is not mirrored. Hermes helpers drop the
+removed arguments. Python and TypeScript add the shutdown fences and a
+`shutdown_preserving_agents` helper with no fallback to `shutdown`; Rust uses
+generic calls. Chet `reply.answer` needs a host-supplied origin, so reply helpers
+keep `text` required. Other new operations use generic calls and stay outside
+the safe probe set. See [migration guidance](SDK_0461_MIGRATION.md).
 
 ## 0.4.57 alignment
 

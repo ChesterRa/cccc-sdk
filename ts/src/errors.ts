@@ -30,6 +30,11 @@ export const ErrorCodes = {
   INVALID_REQUEST: 'invalid_request',
   REQUEST_TOO_LARGE: 'request_too_large',
   REMOTE_ACCESS_ADMIN_TOKEN_REQUIRED: 'remote_access_admin_token_required',
+  // ---- shutdown (0.4.61) ----
+  DAEMON_OWNER_MISMATCH: 'daemon_owner_mismatch',
+  SHUTDOWN_IN_PROGRESS: 'shutdown_in_progress',
+  KEEP_PREFLIGHT_REFUSED: 'keep_preflight_refused',
+  UNSUPPORTED_PLATFORM: 'unsupported_platform',
 
   // ---- SDK-specific codes ----
   /** Unparseable JSON line in event stream */

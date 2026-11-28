@@ -841,18 +841,26 @@ export interface GroupDetachScopeOptions {
   by?: string;
 }
 
-/** Prepare the selected Hermes profile with the CCCC MCP server. */
+/** Remove the stale `cccc` MCP entry from the Hermes profile the user's `hermes` selects. */
 export interface RuntimeHermesPrepareOptions {
   cwd?: string;
-  autoEnableTools?: boolean;
-  forceMcp?: boolean;
 }
 
-/** Run Hermes' MCP probe for the configured CCCC server. */
-export interface RuntimeHermesMcpTestOptions {
-  cwd?: string;
-  groupId?: string;
-  actorId?: string;
+/** @deprecated Since 0.4.61 `runtime_hermes_mcp_test` takes no arguments. */
+export type RuntimeHermesMcpTestOptions = Record<string, never>;
+
+/** Optional fences for `shutdown`. */
+export interface ShutdownOptions {
+  /** Must match the receiving daemon PID, or it returns `daemon_owner_mismatch`. */
+  expectedPid?: number;
+  /** UUID echoed in the receipt; the daemon generates one when omitted. */
+  requestId?: string;
+}
+
+/** Options for `shutdown_preserving_agents`. */
+export interface ShutdownPreservingAgentsOptions extends ShutdownOptions {
+  /** Attended-update transaction and candidate build, passed through unchanged. */
+  update?: Record<string, unknown>;
 }
 
 /**
@@ -1593,11 +1601,19 @@ export interface ActorInfo {
   role?: string;
   title?: string;
   enabled?: boolean;
-  running?: boolean;
+  /** Omitted (or null) when the member's session owner cannot be verified. */
+  running?: boolean | null;
+  pid?: number | null;
   runner?: string;
   runtime?: string;
   submit?: string;
   unread_count?: number;
+  /** `unknown` with reason `runtime_owner_unavailable` when the owner cannot be verified. */
+  effective_working_state?: string;
+  effective_working_reason?: string;
+  runtime_observation_error?: unknown;
+  /** Present only for externally owned Actors. */
+  external_session_kind?: 'local' | 'device';
   /** When CCCC recorded that a saved conversation was not resumed; not provider creation time. */
   runtime_session_replaced_at?: string | null;
   /** Open reason list; unknown values must not prevent reading the Actor. */

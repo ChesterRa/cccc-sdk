@@ -92,7 +92,8 @@ import type {
   RegistryReconcileOptions,
   GroupDetachScopeOptions,
   RuntimeHermesPrepareOptions,
-  RuntimeHermesMcpTestOptions,
+  ShutdownOptions,
+  ShutdownPreservingAgentsOptions,
 } from './types.js';
 import {
   DaemonAPIError,
@@ -620,20 +621,14 @@ export class CCCCClient {
     return this.call('runtime_hermes_status', {});
   }
 
+  /** Remove the stale `cccc` MCP entry earlier CCCC versions saved (0.4.61+ injects MCP per session). */
   async runtimeHermesPrepare(options: RuntimeHermesPrepareOptions = {}): Promise<Record<string, unknown>> {
-    return this.call('runtime_hermes_prepare', compactRecord({
-      cwd: options.cwd,
-      auto_enable_tools: options.autoEnableTools,
-      force_mcp: options.forceMcp,
-    }));
+    return this.call('runtime_hermes_prepare', compactRecord({ cwd: options.cwd }));
   }
 
-  async runtimeHermesMcpTest(options: RuntimeHermesMcpTestOptions = {}): Promise<Record<string, unknown>> {
-    return this.call('runtime_hermes_mcp_test', compactRecord({
-      cwd: options.cwd,
-      group_id: options.groupId,
-      actor_id: options.actorId,
-    }));
+  /** Returns guidance only; since 0.4.61 there is no saved `cccc` server to test. */
+  async runtimeHermesMcpTest(): Promise<Record<string, unknown>> {
+    return this.call('runtime_hermes_mcp_test', {});
   }
 
   /**
@@ -1387,9 +1382,25 @@ export class CCCCClient {
   // Convenience methods: daemon core
   // ============================================================
 
-  /** Trigger graceful daemon shutdown (no-args). */
-  async shutdown(): Promise<Record<string, unknown>> {
-    return this.call('shutdown', {});
+  /**
+   * Stop the daemon and its managed members. The result acknowledges the
+   * request (`{shutting_down, request_id, mode: "stop"}`); older daemons may
+   * omit `mode` and `request_id`.
+   */
+  async shutdown(options: ShutdownOptions = {}): Promise<Record<string, unknown>> {
+    return this.call('shutdown', shutdownArgs(options));
+  }
+
+  /**
+   * Maintenance exit that leaves independent managed members running.
+   * `unknown_op` / `unsupported_platform` mean preservation is unsupported;
+   * this never falls back to `shutdown`. Keep `requestId` on an uncertain
+   * exchange and match the final receipt.
+   */
+  async shutdownPreservingAgents(options: ShutdownPreservingAgentsOptions = {}): Promise<Record<string, unknown>> {
+    const args = shutdownArgs(options);
+    if (options.update !== undefined) args['update'] = options.update;
+    return this.call('shutdown_preserving_agents', args);
   }
 
   async observabilityGet(): Promise<Record<string, unknown>> {
@@ -1660,3 +1671,15 @@ installGroupSpaceOps(CCCCClient.prototype);
 installChatOps(CCCCClient.prototype);
 
 installConnectOps(CCCCClient.prototype);
+
+function shutdownArgs(options: ShutdownOptions): Record<string, unknown> {
+  const args: Record<string, unknown> = {};
+  if (options.expectedPid !== undefined) {
+    if (!Number.isInteger(options.expectedPid) || options.expectedPid <= 0) {
+      throw new DaemonAPIError('invalid_args', 'expectedPid must be a positive integer', {});
+    }
+    args['expected_pid'] = options.expectedPid;
+  }
+  if (options.requestId) args['request_id'] = options.requestId;
+  return args;
+}

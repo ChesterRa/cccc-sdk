@@ -186,6 +186,8 @@ export type {
   RegistryReconcileOptions,
   RuntimeHermesPrepareOptions,
   RuntimeHermesMcpTestOptions,
+  ShutdownOptions,
+  ShutdownPreservingAgentsOptions,
   AutomationNotifyPriority,
   AutomationTriggerInterval,
   AutomationTriggerCron,
