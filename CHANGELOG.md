@@ -3,7 +3,7 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
-## Unreleased
+## [0.4.62]
 
 Targets the CCCC 0.4.62 release.
 

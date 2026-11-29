@@ -1,5 +1,8 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+0.4.62 adds avatar helpers and preserves reply cleanup results in all three
+SDKs. Task-filtered history uses generic IPC calls.
+
 0.4.61 aligns the mirrored contracts with CCCC 0.4.61. Hermes helpers send only
 current arguments (MCP is injected per session), `shutdown` accepts PID/request
 fences, and `shutdown_preserving_agents` never falls back to `shutdown`. New
@@ -110,7 +113,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.61"
+cccc-sdk = "0.4.62"
 ```
 
 ```rust
@@ -134,7 +137,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number; this version targets **0.4.61**. `spec/core.json` records
+  release number. This version targets **0.4.62**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

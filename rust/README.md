@@ -4,7 +4,11 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.61 daemon contract. New 0.4.58-0.4.61
+This version targets the CCCC 0.4.62 daemon contract. It provides
+`actor_avatar_update`, passes through reply cleanup details and uses generic
+`call` for task-filtered ledger searches.
+
+New 0.4.58-0.4.61
 operations, including `shutdown_preserving_agents` (never fall back to
 `shutdown` on `unknown_op` or `unsupported_platform`), use generic `call`. See
 the [0.4.61 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0461_MIGRATION.md).
@@ -35,7 +39,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.61"
+cccc-sdk = "0.4.62"
 ```
 
 ## Quick start
@@ -69,6 +73,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The client discovers `${CCCC_HOME}/daemon/ccccd.addr.json`, supports Unix
 sockets and TCP, and falls back to `${CCCC_HOME}/daemon/ccccd.sock` on Unix.
+
+Update an avatar with the same client. The daemon validates the initials,
+color and permissions. A user's image path must be absolute on the daemon's
+computer. The daemon resolves a member's relative path against that member's
+workspace and confines the image to that workspace.
+
+```rust
+use cccc_sdk::ActorAvatarUpdateOptions;
+use serde_json::json;
+
+let updated = client.actor_avatar_update(
+    "g_xxx",
+    "peer-1",
+    &ActorAvatarUpdateOptions::Badge {
+        initials: Some("AB"),
+        color: Some("teal"),
+    },
+    None,
+)?;
+println!("{:?}", updated["actor"]["avatar_badge"]);
+
+let args = serde_json::from_value(json!({"group_id": "g_xxx", "task_id": "T001"}))?;
+let matches = client.call("ledger_search", args)?;
+```
 
 Common helpers include `ping`, `groups`, `group_show`, `send`, `reply`,
 `inbox_peek`, `inbox_read`, `message_history`, `message_deliver`, `reply_request_cancel`,

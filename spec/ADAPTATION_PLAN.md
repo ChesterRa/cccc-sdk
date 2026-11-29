@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.61**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.62**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -11,7 +11,7 @@ independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
 
-## Unreleased 0.4.62 alignment
+## 0.4.62 alignment
 
 `actor_remove` adds `reply_cleanup` with `closed` and `failed` counts. A system
 `chat.reply_request.cancelled` event with `data.reason: "requester_removed"`

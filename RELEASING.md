@@ -5,9 +5,8 @@ TypeScript (`ts/`, npm), and Rust (`rust/`, crates.io). All are named `cccc-sdk`
 
 ## Version and contract policy
 
-All three manifests use **0.4.61**. `spec/core.json` pins the reviewed core
-revision for this source tree, and the mirrored standards come from that
-revision. The published SDK v0.4.61 tag pins the core v0.4.61 release.
+All three manifests use the version in `spec/core.json`. That file also pins
+the reviewed core revision from which the mirrored standards are copied.
 Equal versions do not imply equal helper coverage; runtime
 compatibility uses IPC version, capabilities and safe
 operation probes, not an exact daemon-version requirement.
@@ -83,7 +82,7 @@ target SDK version.
   provenance is established.
 
 This procedure covers coordinated stable releases. The existing TestPyPI
-workflow is separate prerelease tooling, not a required step for 0.4.61.
+workflow is separate prerelease tooling.
 
 ## Confirm completion
 
