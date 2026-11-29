@@ -88,6 +88,13 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
         })
         assert result['event']['data']['answer'] == value
 
+    task = c.context_sync(group_id=g, by='user', ops=[
+        {'op': 'task.create', 'title': 'SDK task search fixture'},
+    ])['changes'][0]['task_id']
+    task_event = c.send(group_id=g, text=f'Review {task}', message_mode='mail', to=['fixture'])['event']
+    matches = c.call('ledger_search', {'group_id': g, 'task_id': task})['events']
+    assert [event['id'] for event in matches] == [task_event['id']]
+
     # Metadata changes retain Markdown paths; archive/restore differs from delete.
     document = 'notes/sdk.md'
     c.assistant_voice_document_save(group_id=g, document_path=document, content='# SDK fixture')
@@ -126,4 +133,4 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
         actor = c.actor_add(group_id=g, actor_id=actor_id, runtime=runtime)['actor']
         assert actor['runtime'] == runtime and actor['runner'] == 'headless'
     assert c.group_show(group_id=g)['group']['state'] == 'paused'
-print('Installed Python artifact: messaging, V1/V2 answers, files, conflicts, safe probes, Voice library lifecycle and Web Model configuration passed')
+print('Installed Python artifact: messaging, V1/V2 answers, task search, files, conflicts, safe probes, Voice library lifecycle and Web Model configuration passed')

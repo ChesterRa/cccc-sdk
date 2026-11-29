@@ -29,8 +29,16 @@ class Contract0461(unittest.TestCase):
             # Older daemons omit mode/request_id; the SDK must not invent them.
             self.assertEqual(self.client().shutdown(), {"message": "bye"})
             self.assertEqual(call.call_args.kwargs["request"]["args"], {})
-        with self.assertRaises(ValueError):
-            self.client().shutdown(expected_pid=0)
+
+    def test_shutdown_rejects_invalid_pid_fences_before_ipc(self):
+        client = self.client()
+        for method in (client.shutdown, client.shutdown_preserving_agents):
+            for pid in (0, -1, 23.5, True, "23"):
+                with self.subTest(method=method.__name__, pid=pid):
+                    with patch("cccc_sdk.client.call_daemon") as call:
+                        with self.assertRaisesRegex(ValueError, "expected_pid must be a positive integer"):
+                            method(expected_pid=pid)
+                        call.assert_not_called()
 
     def test_preserving_agents_never_falls_back_to_shutdown(self):
         for code in ("unknown_op", "unsupported_platform", "shutdown_in_progress"):

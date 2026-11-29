@@ -11,7 +11,7 @@ independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
 
-## Unreleased removal and task search changes
+## Unreleased 0.4.62 alignment
 
 `actor_remove` adds `reply_cleanup` with `closed` and `failed` counts. A system
 `chat.reply_request.cancelled` event with `data.reason: "requester_removed"`
@@ -20,14 +20,28 @@ cancellation projects `user_request.cancel_reason` in `ledger_statuses` and
 `_user_request.cancel_reason` on decorated ledger events. Plain cancellations
 and already recorded answers retain their existing fields. Python and Rust
 pass the new data through, and TypeScript describes it in the existing Actor
-removal and event types.
+removal and event types. Older daemons may omit `reply_cleanup`. A nonzero
+`failed` count means that some cleanup failed after removal was committed.
 
 The daemon adds an optional `task_id` filter to `ledger_search`. Use it through
-the SDK's generic `call`. Task searches exclude inbound copies, including
-copies carrying structured task references. A source event carrying only
-destination fields remains eligible. The daemon also supports
-`include_chet_breakdown` on `pending_user_replies_summary`.
-See the [Daemon IPC standard](CCCC_DAEMON_IPC_V1.md).
+the SDK's generic `call` with arguments such as
+`{"group_id":"g_xxx","task_id":"T001"}`. Task searches exclude inbound copies,
+including copies carrying structured task references. A source event carrying
+only destination fields remains eligible.
+
+An unbound IPC caller acting as `user` can call `user_reply_requests_summary`
+with `{"group_ids":["g_xxx"],"include_chet_breakdown":true}`. The daemon
+rejects the breakdown request from an Actor-bound caller and omits the
+breakdown when unattended mode is off. If the breakdown itself is unknown,
+the outer group's pending count is still usable when the group state is fresh.
+
+All three SDKs have an avatar update helper. TypeScript describes the optional
+Actor badge and the message's sender badge snapshot. The daemon owns avatar
+permissions and file validation. Compatibility checks can verify this write
+only when `ping` advertises it. CCCC 0.4.62 omits the capability, so requiring
+the operation in a compatibility check returns a "cannot safely verify"
+error. Handle `unknown_op` from a requested avatar change as an unsupported
+operation. See the [Daemon IPC standard](CCCC_DAEMON_IPC_V1.md).
 
 ## 0.4.61 alignment
 

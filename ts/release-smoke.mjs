@@ -85,6 +85,16 @@ try {
     assert.deepEqual(result.event.data.answer, value);
   }
 
+  const task = await client.contextSync({
+    groupId, by: 'user', ops: [{ op: 'task.create', title: 'SDK task search fixture' }],
+  });
+  const taskId = task.changes[0].task_id;
+  const { event: taskEvent } = await client.send({
+    groupId, text: `Review ${taskId}`, mode: 'mail', to: ['fixture'],
+  });
+  const matches = await client.call('ledger_search', { group_id: groupId, task_id: taskId });
+  assert.deepEqual(matches.events.map(item => item.id), [taskEvent.id]);
+
   // Reading an existing event proves the real NDJSON stream without a send race.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
@@ -136,7 +146,7 @@ try {
     assert.equal(actor.runner, 'headless');
   }
   assert.equal((await client.groupShow(groupId)).group.state, 'paused');
-  console.log('Installed npm artifact: messaging, V1/V2 answers, conflicts, safe probes, stream, Voice library lifecycle and Web Model configuration passed');
+  console.log('Installed npm artifact: messaging, V1/V2 answers, task search, conflicts, safe probes, stream, Voice library lifecycle and Web Model configuration passed');
 } finally {
   await fs.rm(project, { recursive: true, force: true });
 }

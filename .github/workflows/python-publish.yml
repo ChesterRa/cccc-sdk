@@ -64,4 +64,5 @@ jobs:
         with:
           password: ${{ secrets.PYPI_API_TOKEN }}
           packages-dir: python/dist
-          skip-existing: true
+          skip-existing: false
+          print-hash: true

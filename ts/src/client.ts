@@ -594,8 +594,9 @@ export class CCCCClient {
 
   /**
    * Set or reset an Actor's avatar.
-   * User image paths must be absolute on the daemon's computer. Member image
-   * paths must stay in the member's workspace.
+   * User image paths must be absolute on the daemon's computer. For a member,
+   * relative image paths start at that member's workspace, and the file must
+   * stay within that workspace.
    */
   async actorAvatarUpdate(options: ActorAvatarUpdateOptions): Promise<ActorAvatarUpdateResult> {
     const args: Record<string, unknown> = {
@@ -645,12 +646,12 @@ export class CCCCClient {
     return this.call('runtime_hermes_status', {});
   }
 
-  /** Remove the stale `cccc` MCP entry earlier CCCC versions saved (0.4.61+ injects MCP per session). */
+  /** Remove the stale `cccc` MCP entry that earlier CCCC versions saved. */
   async runtimeHermesPrepare(options: RuntimeHermesPrepareOptions = {}): Promise<Record<string, unknown>> {
     return this.call('runtime_hermes_prepare', compactRecord({ cwd: options.cwd }));
   }
 
-  /** Returns guidance only; since 0.4.61 there is no saved `cccc` server to test. */
+  /** Return guidance for checking the session's injected MCP server. */
   async runtimeHermesMcpTest(): Promise<Record<string, unknown>> {
     return this.call('runtime_hermes_mcp_test', {});
   }

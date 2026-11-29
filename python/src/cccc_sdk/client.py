@@ -403,8 +403,9 @@ class CCCCClient(
     ) -> Dict[str, Any]:
         """Set or reset an Actor's avatar.
 
-        User image paths must be absolute on the daemon's computer. Member
-        image paths must stay in the member's workspace.
+        User image paths must be absolute on the daemon's computer. For a
+        member, relative image paths start at that member's workspace, and
+        the file must stay within that workspace.
         """
         args: Dict[str, Any] = {
             "group_id": str(group_id),
@@ -436,8 +437,7 @@ class CCCCClient(
     def runtime_hermes_prepare(self, *, cwd: str = "") -> Dict[str, Any]:
         """Remove the stale ``cccc`` MCP entry earlier CCCC versions saved.
 
-        Since CCCC 0.4.61 each Hermes session receives its own injected MCP
-        server; the daemon only removes the legacy entry and never writes one.
+        Each CCCC-owned Hermes session receives its own injected MCP server.
         """
         args: Dict[str, Any] = {}
         if cwd:
@@ -445,7 +445,7 @@ class CCCCClient(
         return self.call("runtime_hermes_prepare", args)
 
     def runtime_hermes_mcp_test(self) -> Dict[str, Any]:
-        """Return guidance; since 0.4.61 there is no saved server to test."""
+        """Return guidance for checking the session's injected MCP server."""
         return self.call("runtime_hermes_mcp_test", {})
 
     def actor_env_private_keys(self, *, group_id: str, actor_id: str, by: str = "user") -> Dict[str, Any]:
@@ -1453,10 +1453,13 @@ class CCCCClient(
     def _shutdown_args(expected_pid: Optional[int], request_id: str) -> Dict[str, Any]:
         args: Dict[str, Any] = {}
         if expected_pid is not None:
-            pid = int(expected_pid)
-            if pid <= 0:
+            if (
+                isinstance(expected_pid, bool)
+                or not isinstance(expected_pid, int)
+                or expected_pid <= 0
+            ):
                 raise ValueError("expected_pid must be a positive integer")
-            args["expected_pid"] = pid
+            args["expected_pid"] = expected_pid
         if request_id:
             args["request_id"] = str(request_id)
         return args

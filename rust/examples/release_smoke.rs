@@ -1,5 +1,5 @@
 //! Mutating smoke: run only with an explicitly supplied disposable CCCC_HOME.
-use cccc_sdk::{CCCCClient, VoiceDocumentLibraryAction as Action};
+use cccc_sdk::{ActorAvatarUpdateOptions, CCCCClient, VoiceDocumentLibraryAction as Action};
 use serde_json::{json, Map, Value};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -231,6 +231,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let group: Map<String, Value> = client.group_show(group_id)?;
     assert_eq!(group["group"]["state"], "paused");
-    println!("Installed Rust artifact: V1/V2 answers, Voice library lifecycle and Web Model configuration passed");
+
+    let task = call(
+        "context_sync",
+        json!({"group_id":group_id,"by":"user","ops":[{"op":"task.create","title":"SDK task search fixture"}]}),
+    )?;
+    let task_id = task["changes"][0]["task_id"].as_str().expect("task id");
+    let badge = json!({"text":"RS","color":"teal"});
+    let updated = client.actor_avatar_update(
+        group_id,
+        "fixture",
+        &ActorAvatarUpdateOptions::Badge {
+            initials: Some("RS"),
+            color: Some("teal"),
+        },
+        Some("fixture"),
+    )?;
+    assert_eq!(updated["actor"]["avatar_badge"], badge);
+    let request = call(
+        "send",
+        json!({"group_id":group_id,"by":"fixture","to":["user"],
+               "message_mode":"request_reply","text":format!("Review {task_id}")}),
+    )?;
+    let event = &request["event"];
+    assert_eq!(event["data"]["sender_avatar_badge"], badge);
+    let matches = call(
+        "ledger_search",
+        json!({"group_id":group_id,"task_id":task_id}),
+    )?;
+    let events = matches["events"].as_array().expect("task search results");
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["id"], event["id"]);
+
+    let removed = call(
+        "actor_remove",
+        json!({"group_id":group_id,"actor_id":"fixture"}),
+    )?;
+    assert_eq!(removed["reply_cleanup"], json!({"closed":1,"failed":0}));
+    let statuses = call(
+        "ledger_statuses",
+        json!({"group_id":group_id,"event_ids":[event["id"]]}),
+    )?;
+    let event_id = event["id"].as_str().expect("request event id");
+    assert_eq!(
+        statuses["statuses"][event_id]["user_request"]["cancel_reason"],
+        "requester_removed"
+    );
+    println!("Installed Rust artifact: V1/V2 answers, task search, avatar and reply cleanup, Voice library lifecycle and Web Model configuration passed");
     Ok(())
 }

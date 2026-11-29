@@ -11,7 +11,7 @@ mod error;
 mod protocol;
 mod voice;
 
-pub use client::{CCCCClient, CompatibilityRequirements};
+pub use client::{ActorAvatarUpdateOptions, CCCCClient, CompatibilityRequirements};
 pub use connect::{ConnectCatalogOptions, ConnectSendOptions};
 pub use endpoint::{discover_endpoint, DaemonEndpoint};
 pub use error::{DaemonError, Error, Result};

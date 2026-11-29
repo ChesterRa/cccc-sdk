@@ -63,7 +63,9 @@ not establish Windows/macOS or hosted-service acceptance.
 ## Publish after explicit approval
 
 A commit is not permission to push a tag or publish. Confirm the matching CCCC
-release exists, candidate checks pass, and publication is authorized.
+release exists, candidate checks pass, and publication is authorized. Before
+pushing the tag, confirm that PyPI, npm and crates.io have no files for the
+target SDK version.
 
 - A stable `vX.Y.Z` tag triggers the Python, npm and Rust publishing
   workflows. They check coordinated versions and run package tests before
@@ -74,9 +76,11 @@ release exists, candidate checks pass, and publication is authorized.
   repository `cccc-sdk`, no environment: npmjs.com uses workflow
   `ts-publish-npm.yml`, crates.io uses workflow `rust-publish.yml`. Renaming a
   workflow file or moving the repository requires recreating that connection.
-- Do not also publish manually while the workflows are running.
-  Registry versions are immutable; check individual workflow outcomes before
-  retrying a partially completed release.
+- Wait for the workflow outcomes before attempting a recovery. Stable PyPI
+  publishing prints the build's file hashes before uploading and fails if a
+  file already exists. For a partial release, compare published file hashes
+  with the original build and recover only the missing artifacts once their
+  provenance is established.
 
 This procedure covers coordinated stable releases. The existing TestPyPI
 workflow is separate prerelease tooling, not a required step for 0.4.61.

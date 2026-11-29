@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
-use serde::de::DeserializeOwned;
+use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::{
@@ -32,6 +32,25 @@ pub struct CompatibilityRequirements<'a> {
     pub minimum_ipc_version: u32,
     pub capabilities: BTreeMap<&'a str, bool>,
     pub operations: Vec<&'a str>,
+}
+
+/// Avatar mode and the arguments it accepts. The daemon validates the values.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum ActorAvatarUpdateOptions<'a> {
+    Badge {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        initials: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        color: Option<&'a str>,
+    },
+    Image {
+        /// The user supplies an absolute path on the daemon's computer.
+        /// A member's relative path starts at its workspace on that computer,
+        /// and the file must stay within that workspace.
+        path: &'a str,
+    },
+    Default,
 }
 
 /// Blocking CCCC Daemon IPC v1 client.
@@ -258,6 +277,21 @@ impl CCCCClient {
                 ("by", json!(by)),
             ]),
         )
+    }
+
+    /// Set or reset a member's avatar. An omitted caller uses the local user.
+    pub fn actor_avatar_update(
+        &self,
+        group_id: &str,
+        actor_id: &str,
+        options: &ActorAvatarUpdateOptions<'_>,
+        by: Option<&str>,
+    ) -> Result<Map<String, Value>> {
+        let mut args: Map<String, Value> = serde_json::from_value(serde_json::to_value(options)?)?;
+        args.insert("group_id".into(), json!(group_id));
+        args.insert("actor_id".into(), json!(actor_id));
+        args.insert("by".into(), json!(by.unwrap_or("user")));
+        self.call("actor_avatar_update", args)
     }
 
     pub fn reply_request_cancel(
@@ -1029,38 +1063,84 @@ mod tests {
     }
 
     #[test]
-    fn generic_call_preserves_avatar_and_sender_snapshot() {
-        let fixtures = [
+    fn actor_avatar_update_passes_mode_arguments_and_preserves_result() {
+        let variants = [
             (
-                "actor_avatar_update",
-                json!({"group_id":"g_fixture","actor_id":"peer","mode":"badge","initials":"Fe","color":"rust"}),
-                concat!(
-                    r#"{"v":1,"ok":true,"result":{"actor":{"id":"peer","avatar_badge":{"text":"Fe","color":"rust"}},"#,
-                    r#""event":{"id":"ev_avatar","kind":"actor.update"}}}"#,
-                    "\n",
-                ),
+                ActorAvatarUpdateOptions::Badge {
+                    initials: Some("Fe"),
+                    color: Some("rust"),
+                },
+                None,
+                json!({"group_id":"g_fixture","actor_id":"peer","by":"user","mode":"badge","initials":"Fe","color":"rust"}),
             ),
             (
-                "ledger_tail",
-                json!({"group_id":"g_fixture"}),
-                concat!(
-                    r#"{"v":1,"ok":true,"result":{"events":[{"kind":"chat.message","data":{"text":"Earlier"}},"#,
-                    r#"{"kind":"chat.message","data":{"text":"Later","sender_avatar_badge":{"text":"Fe","color":"rust"}}}]}}"#,
-                    "\n",
-                ),
+                ActorAvatarUpdateOptions::Badge {
+                    initials: None,
+                    color: None,
+                },
+                None,
+                json!({"group_id":"g_fixture","actor_id":"peer","by":"user","mode":"badge"}),
+            ),
+            (
+                ActorAvatarUpdateOptions::Image {
+                    path: "./avatar.png",
+                },
+                Some("peer"),
+                json!({"group_id":"g_fixture","actor_id":"peer","by":"peer","mode":"image","path":"./avatar.png"}),
+            ),
+            (
+                ActorAvatarUpdateOptions::Image {
+                    path: "/images/avatar.png",
+                },
+                None,
+                json!({"group_id":"g_fixture","actor_id":"peer","by":"user","mode":"image","path":"/images/avatar.png"}),
+            ),
+            (
+                ActorAvatarUpdateOptions::Default,
+                None,
+                json!({"group_id":"g_fixture","actor_id":"peer","by":"user","mode":"default"}),
             ),
         ];
-        for (op, args, response) in fixtures {
+        let response = concat!(
+            r#"{"v":1,"ok":true,"result":{"actor":{"id":"peer","avatar_badge":{"text":"Fe","color":"rust"}},"#,
+            r#""event":{"id":"ev_avatar","kind":"actor.update"}}}"#,
+            "\n",
+        );
+        let envelope: Value = serde_json::from_str(response).expect("fixture response");
+        for (options, by, args) in variants {
             let (endpoint, server) = server_once(response);
             let result = CCCCClient::new(endpoint)
-                .call(op, args.as_object().expect("request arguments").clone())
+                .actor_avatar_update("g_fixture", "peer", &options, by)
                 .expect("successful call");
-            let envelope: Value = serde_json::from_str(response).expect("fixture response");
-            assert_eq!(Value::Object(result), envelope["result"], "{op}");
+            assert_eq!(Value::Object(result), envelope["result"]);
             let request: Value =
                 serde_json::from_str(&server.join().expect("server")).expect("request JSON");
-            assert_eq!(request, json!({"v":1,"op":op,"args":args}));
+            assert_eq!(
+                request,
+                json!({"v":1,"op":"actor_avatar_update","args":args})
+            );
         }
+    }
+
+    #[test]
+    fn generic_call_preserves_avatar_snapshots_in_history() {
+        let response = concat!(
+            r#"{"v":1,"ok":true,"result":{"events":[{"kind":"chat.message","data":{"text":"Earlier"}},"#,
+            r#"{"kind":"chat.message","data":{"text":"Later","sender_avatar_badge":{"text":"Fe","color":"rust"}}}]}}"#,
+            "\n",
+        );
+        let (endpoint, server) = server_once(response);
+        let result = CCCCClient::new(endpoint)
+            .call("ledger_tail", object([("group_id", json!("g_fixture"))]))
+            .expect("successful call");
+        let envelope: Value = serde_json::from_str(response).expect("fixture response");
+        assert_eq!(Value::Object(result), envelope["result"]);
+        let request: Value =
+            serde_json::from_str(&server.join().expect("server")).expect("request JSON");
+        assert_eq!(
+            request,
+            json!({"v":1,"op":"ledger_tail","args":{"group_id":"g_fixture"}})
+        );
     }
 
     #[test]
