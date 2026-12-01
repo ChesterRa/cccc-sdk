@@ -2,6 +2,10 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
+In 0.4.63, `ActorInfo` describes runtime retirement and startup wait fields.
+Use generic calls for `group_set_foreman` and `ledger_search` with
+`kind: 'messages'`.
+
 In 0.4.62, use `actorAvatarUpdate` to set or reset a member avatar.
 Removal results include the daemon's reply cleanup counts, and
 `ledger_search` accepts `task_id` through the generic IPC call.
@@ -442,7 +446,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.62. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.63. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

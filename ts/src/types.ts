@@ -437,7 +437,6 @@ export type AgentRuntime =
   | 'codex'
   | 'deepseek'
   | 'copilot'
-  | 'cursor'
   | 'devin'
   | 'kiro'
   | 'kilo'
@@ -446,7 +445,11 @@ export type AgentRuntime =
   | 'hermes'
   | 'kimi'
   | 'opencode'
+  | 'pi'
+  | 'qoder'
+  | 'vibe'
   | 'web_model'
+  | 'chatgpt_dots'
   | 'grok_web_model'
   | 'custom'
   | (string & {});
@@ -1664,6 +1667,13 @@ export interface ActorInfo {
   pid?: number | null;
   runner?: string;
   runtime?: string;
+  /** Set when the effective launch configuration or a retained session uses a retired runtime. */
+  runtime_retired?: true;
+  runtime_confirmation_paused?: boolean;
+  /** Provider-specific reason for the pause, when the daemon can report it. */
+  runtime_confirmation_pause_reason?: string | null;
+  /** The terminal is waiting to accept its first automatic input in this generation. */
+  runtime_startup_input?: { generation: string; manual_release?: true } | null;
   submit?: string;
   unread_count?: number;
   /** `unknown` with reason `runtime_owner_unavailable` when the owner cannot be verified. */

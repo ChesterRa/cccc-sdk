@@ -3,6 +3,19 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.63]
+
+Targets the CCCC 0.4.63 release. The collaboration, daemon IPC and Context
+Ops mirrors are updated. The Connect mirror is unchanged.
+
+- Use generic calls for `group_set_foreman`, message-only ledger searches and
+  indexed capability imports. Updated delivery and task rules apply in the daemon.
+- TypeScript recognizes the current runtime choices and describes the optional
+  `runtime_retired`, startup pause reason and manual release fields. Saved Cursor
+  members remain readable. New Cursor choices and starts are refused by CCCC.
+- All three SDKs preserve new optional results and structured error codes in
+  generic calls, including group start's `skipped_retired_actor_ids`.
+
 ## [0.4.62]
 
 Targets the CCCC 0.4.62 release.

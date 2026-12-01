@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.62**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.63**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,34 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.63 alignment
+
+Use `group_set_foreman` through a generic `call` with `group_id`, `actor_id`
+and `by: "user"`. It needs a stopped Group and a visible member. The daemon
+applies the role change and decides which messages remain eligible for delivery.
+
+`ledger_search` and `ledger_window` accept `kind: "messages"`. A nonempty
+keyword query matches each whitespace-separated term against the displayed
+text of messages or notifications, case-insensitively. Use dedicated arguments
+for metadata filters. A delivery receipt can include `reason_code` and a
+recipient status can include `delivery_reason_code`. Handle unknown codes as
+general delivery status.
+
+Cursor settings remain readable. Use optional `runtime_retired: true` to
+identify an affected Actor and use `running` for its observed process state.
+The daemon may return `runtime_retired` for an attempted new choice, launch or
+explicit delivery. Account for `skipped_retired_actor_ids` when reading
+`group_start`. A caller creating a Qoder CLI or Mistral Vibe member can pass
+`runtime_mode: "acp"` through `call("actor_add", ...)`.
+
+`ping` now advertises `actor_avatar_update`, so compatibility checks can
+confirm support through that capability. The existing avatar helpers continue
+to work with daemons that implement the operation.
+
+The daemon applies the `required_env` recipe rules, membership validation for
+task holders, and the checks for explicitly enabling an `indexed` capability.
+Read `would_enable` from a dry-run import result.
 
 ## 0.4.62 alignment
 

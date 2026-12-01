@@ -1,5 +1,9 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+0.4.63 aligns the contracts with CCCC 0.4.63. Use generic IPC calls for
+choosing the Foreman while a Group is stopped and for message-only ledger
+searches. TypeScript describes runtime retirement and startup wait fields.
+
 0.4.62 adds avatar helpers and preserves reply cleanup results in all three
 SDKs. Task-filtered history uses generic IPC calls.
 
@@ -113,7 +117,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.62"
+cccc-sdk = "0.4.63"
 ```
 
 ```rust
@@ -137,7 +141,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.62**. `spec/core.json` records
+  release number. This version targets **0.4.63**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

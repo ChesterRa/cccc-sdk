@@ -1,6 +1,15 @@
-import type { CCCCClient, CapabilityUpdateOptions } from '../src/index.js';
+import type { ActorInfo, CCCCClient, CapabilityUpdateOptions } from '../src/index.js';
 
 declare const client: CCCCClient;
+
+const retainedCursor: ActorInfo = { id: 'old-member', runtime: 'cursor', runtime_retired: true, running: true };
+const waitingQoder: ActorInfo = {
+  id: 'qoder-member', runtime: 'qoder', runtime_confirmation_paused: true,
+  runtime_confirmation_pause_reason: 'qoder_login_required',
+  runtime_startup_input: { generation: 'terminal-generation', manual_release: true },
+};
+const historicalActor: ActorInfo = { id: 'older-daemon', runtime: 'custom-provider' };
+void [retainedCursor, waitingQoder, historicalActor];
 
 const capabilityUpdate: CapabilityUpdateOptions = {
   capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'previewed-recipe',

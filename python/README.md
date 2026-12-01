@@ -2,6 +2,10 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
+In 0.4.63, call `group_set_foreman` and pass `kind="messages"` to
+`ledger_search` through the generic client. Results can include a retired
+member's `runtime_retired` flag and `group_start`'s `skipped_retired_actor_ids`.
+
 In 0.4.62, use `actor_avatar_update` to set or reset a member avatar.
 Removal results include the daemon's reply cleanup counts, and
 `ledger_search` accepts `task_id` through the generic IPC call.
@@ -434,7 +438,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.62. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.63. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon
