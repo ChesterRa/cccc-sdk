@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.63**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.64**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,26 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.64 alignment
+
+The optional TypeScript `ActorInfo.terminal_program_status` carries the
+program's report from the current primary PTY. Order revisions within their
+own `session_started_at`. For `actor.activity` events with
+`data.terminal_program_only: true`, apply the terminal report projection alone.
+Use `effective_working_state` for CCCC's working state.
+
+Use generic IPC calls for attachment-only ledger searches and windows with
+`has_attachments: true`. Read public IM configuration with `im_config`. Its
+`im.saved_secrets` lists the saved literal credential slots. On `im_set`,
+leaving credentials blank retains existing entries for the same platform and
+destination. See the [daemon IPC standard](CCCC_DAEMON_IPC_V1.md) for field
+validation, destination changes and environment references.
+
+When retrying `task.create` with the same caller and `client_request_id`,
+supply the original trimmed title if a title is included. For older records
+without a digest, the daemon compares the current title. Refer to the
+[Context Ops standard](CCCC_CONTEXT_OPS_V1.md) for replay and error semantics.
 
 ## 0.4.63 alignment
 

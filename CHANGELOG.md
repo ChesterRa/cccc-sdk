@@ -3,6 +3,20 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.64]
+
+Targets CCCC 0.4.64 and updates the daemon IPC and Context Ops mirrors.
+
+- TypeScript describes the optional `terminal_program_status` on `ActorInfo`,
+  including the PTY identity, revision, state and wait kind.
+- Use generic IPC calls for attachment-only event reads and IM configuration.
+  `im_config` returns public configuration and identifies saved literal
+  credential slots with `saved_secrets`. Use this operation for IM settings
+  previously read from a Group projection.
+- Task creation retries with a supplied title check the original trimmed
+  title. Older tasks without a stored digest use their current title. The
+  daemon also checks the target runtime when changing the Foreman.
+
 ## [0.4.63]
 
 Targets the CCCC 0.4.63 release. The collaboration, daemon IPC and Context

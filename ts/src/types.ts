@@ -1679,6 +1679,14 @@ export interface ActorInfo {
   /** `unknown` with reason `runtime_owner_unavailable` when the owner cannot be verified. */
   effective_working_state?: string;
   effective_working_reason?: string;
+  /** Display-only report from the Actor's current primary PTY. */
+  terminal_program_status?: {
+    session_started_at: string;
+    /** Orders changes within the same PTY session. */
+    revision: number;
+    state: 'idle' | 'working' | 'done' | 'blocked' | 'error' | null;
+    waiting_for: 'permission' | 'question' | 'auth' | null;
+  };
   runtime_observation_error?: unknown;
   /** Present only for externally owned Actors. */
   external_session_kind?: 'local' | 'device';

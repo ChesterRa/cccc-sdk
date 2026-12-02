@@ -2,6 +2,10 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
+In 0.4.64, `ActorInfo` describes the optional terminal program report from the
+current PTY. Use generic calls for attachment-only event reads and IM
+configuration.
+
 In 0.4.63, `ActorInfo` describes runtime retirement and startup wait fields.
 Use generic calls for `group_set_foreman` and `ledger_search` with
 `kind: 'messages'`.
@@ -446,7 +450,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.63. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.64. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

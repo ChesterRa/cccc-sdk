@@ -9,7 +9,25 @@ const waitingQoder: ActorInfo = {
   runtime_startup_input: { generation: 'terminal-generation', manual_release: true },
 };
 const historicalActor: ActorInfo = { id: 'older-daemon', runtime: 'custom-provider' };
-void [retainedCursor, waitingQoder, historicalActor];
+const reportingActor: ActorInfo = {
+  id: 'reporting-member',
+  terminal_program_status: {
+    session_started_at: '2026-12-01T01:02:03Z',
+    revision: 1,
+    state: 'blocked',
+    waiting_for: 'auth',
+  },
+};
+const clearedReport: ActorInfo = {
+  id: 'reporting-member',
+  terminal_program_status: {
+    session_started_at: '2026-12-01T01:02:03Z',
+    revision: 2,
+    state: null,
+    waiting_for: null,
+  },
+};
+void [retainedCursor, waitingQoder, historicalActor, reportingActor, clearedReport];
 
 const capabilityUpdate: CapabilityUpdateOptions = {
   capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'previewed-recipe',

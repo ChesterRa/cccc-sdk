@@ -1,5 +1,7 @@
 # CCCC SDK — CCCC 公式クライアント SDK
 
+0.4.64 は規約を CCCC 0.4.64 に合わせます。TypeScript では `ActorInfo` の任意フィールドで端末プログラムの状態を取得できます。添付ファイル付きのイベントの読み取りや IM 設定の読み書きには汎用 IPC 呼び出しを使います。
+
 0.4.63 は規約を CCCC 0.4.63 に合わせます。停止中のグループでのフォアマンの変更と、メッセージに絞った台帳検索には汎用 IPC 呼び出しを使います。TypeScript ではランタイムの廃止状態と起動待ちのフィールドを型で扱えます。
 
 0.4.62 では Python、TypeScript、Rust にアバターの設定・リセット用ヘルパーを追加しました。3 つの SDK はいずれも未回答リクエストの終了結果を保持します。タスクで絞り込む履歴検索には汎用 IPC 呼び出しを使います。
@@ -98,7 +100,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.63"
+cccc-sdk = "0.4.64"
 ```
 
 Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検出し、
@@ -110,7 +112,7 @@ Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検�
 ## バージョニングと互換性
 
 SDK リリースは daemon のバージョン文字列ではなく contract に追従します：
-- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.63** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
+- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.64** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
 - 実行時互換性は `assert_compatible(...)` で必要な capability/op を指定して確認します。
 
 互換性は “契約/能力” で保証し、バージョン文字列の厳密一致には依存しません：

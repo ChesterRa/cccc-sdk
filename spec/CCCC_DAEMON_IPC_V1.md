@@ -2471,6 +2471,10 @@ Result:
 }
 ```
 
+The Group projection omits `im` and the former `im_bridge` section. Operations
+that return the same Group projection after a write also omit both sections.
+Use `im_config` for the IM configuration view.
+
 `effective_scope` is a caller-scoped read projection, not persisted Group or
 Actor state. It uses the authoritative `by` after port identity binding
 (default `user`), never a target `actor_id`. A running managed owner supplies its
@@ -4639,7 +4643,9 @@ daemon rolls back the roster change.
 
 `group_not_stopped` means the Group is not stopped or its runtimes cannot be
 confirmed stopped. `invalid_foreman_target` means the ID does not identify a
-visible member. Non-user callers receive `permission_denied`.
+visible member. A new Foreman whose runtime is retired fails with
+`runtime_retired`; choosing the current Foreman stays allowed. Non-user callers
+receive `permission_denied`.
 
 ### 8.4 Actors
 
@@ -4761,6 +4767,36 @@ than waiting on transcript I/O; a later read can recover the same observation.
 tracked Actor set, a state or a runner changes, not when terminal output does, so
 in that event these two values are as of the event. `actor_list` reads them at
 the time of the request.
+
+`actor_list` rows and `actor.activity` snapshots may also carry this read-only
+observation from the current primary PTY:
+
+```ts
+terminal_program_status?: {
+  session_started_at: string // identifies the PTY, as in its session status
+  revision: number // increases within that PTY when the state or wait kind changes
+  state: "idle" | "working" | "done" | "blocked" | "error" | null
+  waiting_for: "permission" | "question" | "auth" | null
+}
+```
+
+The observation uses the terminal program's root OSC 7501 report.
+`waiting_for` is populated only when `state` is `blocked`. A null state clears
+an earlier report from that PTY. Rows omit this field before a PTY first
+reports, once it stops, or when it cannot be observed. Managed state and the
+matching retained Antigravity hook take precedence. A change of PTY or revision
+can publish `actor.activity`. Clients apply a report only to its own PTY and
+use the revision to order reports within that PTY. Clearing terminal history
+keeps the current report while the program continues running.
+
+If only the terminal reports changed, `actor.activity.data` includes
+`terminal_program_only: true`. Clients MUST apply only the terminal report
+projection from such an event. Ordinary activity changes keep their existing
+working-state projection.
+
+This field is for displaying the program's own report. It includes no program
+text, task IDs, or progress. It MUST NOT change the effective working state,
+Group lifecycle, delivery, Mail notice timing, or the permissions of a caller.
 
 #### `actor_add`
 
@@ -6123,6 +6159,7 @@ Read events from one Group without delivering messages or creating runtime work.
   task_id?: string               // a task ID in T<number> format
   by?: string                    // exact event.by filter; empty means unrestricted
   by_any?: string[]              // OR of concrete event.by identities; empty/omitted means unrestricted
+  has_attachments?: boolean      // true: only chat.message events with a nonempty data.attachments array
   to?: string                    // exact member of event.data.to
   since_ts?: string              // inclusive RFC3339 lower bound on event.ts
   until_ts?: string              // inclusive RFC3339 upper bound on event.ts
@@ -6142,6 +6179,9 @@ event kind, including internal ones. `ledger_window` accepts the same values;
 Filters combine with AND; `by_any` matches any identity in its set. Both sender
 filters may be used together, in which case both must match. Entries in `by_any`
 MUST be nonblank strings; invalid collections return `invalid_args`.
+`has_attachments: true` keeps only `chat.message` events whose `data.attachments`
+is a nonempty array, whatever the attachments' kind; `false`, `null` or an
+omitted value is unrestricted, and any other value returns `invalid_args`.
 `q` is split on Unicode whitespace into terms; a blank `q` is unrestricted.
 Every term MUST occur, ignoring case, as a substring of the event's displayed
 text: for `chat.message`, `data.text`, `data.insight`, each attachment's
@@ -7893,7 +7933,8 @@ creates the task through existing Context semantics. It stores
 `source:{scope_key,path,entry_id}` only on the task, never a private task ID in
 the Markdown. `client_request_id` is passed through for task-create retry
 identity, including tasks already completed; a token for another source is
-rejected. Reusing an unfinished same-source task is deduplication, not a
+rejected. A retry under the token of the same source reuses its task even when
+the title was edited since. Reusing an unfinished same-source task is deduplication, not a
 substitute for the retry token. A missing ID can have been saved even when task
 creation later fails. Callers MUST reload before retrying an unknown result.
 
@@ -8669,6 +8710,23 @@ command and Web verbose control MUST update the same relay state and its
 `verbose` projection atomically: on selects `all`; off changes `all` to
 `mentions` and preserves `to_user_only`. Absent relay uses the existing verbose
 setting. These choices MUST agree across authorized and subscribed records.
+A Group's own record of a message it sent to another Group, locally or over
+Connect (a `chat.message` carrying `dst_group_id`), carries `to: ["user"]` only
+so the Web shows what left the Group; the message is addressed to the other
+Group's recipients. `mentions` and `to_user_only` MUST NOT treat it as
+user-facing, and it MUST NOT complete IM processing feedback; `all` relays it
+like other Group traffic.
+An IM bridge's `allow_chat_management` setting is kept with the Group's IM
+configuration; absent means `true`. When it is `false`, every chat of that
+bridge, including chats authorized later, MUST refuse `/verbose`, `/relay`,
+`/pause`, `/resume` and `/unsubscribe`, with their aliases, without changing
+state, and the check MUST hold under the same IM state lock as the write.
+Pairing requests and messages are unaffected, and `/status` and `/help` remain
+available; help then omits the refused commands. Saving
+credentials or starting and stopping the bridge MUST NOT reset the setting.
+Web `POST /api/im/chat-management` sets it and `GET /api/im/status` reports it.
+Web `POST /api/im/pause` sets one authorized chat's `paused` flag in the same
+records as the IM commands; resuming keeps that chat's relay mode.
 Telegram diagnostics distinguish API reachability (`last_api_ok_at`,
 `last_api_error`, `last_api_error_at`) from delivery (`last_send_ok_at`,
 `last_error`, `last_error_at`). A successful reachability probe is not evidence
@@ -8685,6 +8743,37 @@ number or a non-empty JSON string and MUST NOT coerce string identifiers (for
 example, Slack timestamps such as `1710000000.100`) through an integer or
 floating-point representation. Omitted, null, empty, integer `0`, and string
 `"0"` mean no thread; unsupported JSON value types MAY normalize to numeric `0`.
+
+#### `im_config`
+
+Read a Group's IM configuration. The result contains `group_id` and `im`,
+which is null for an unconfigured Group. The Web `GET /api/im/config` uses the
+same `im` projection.
+
+The projection MUST omit literal values for `bot_token` (including the legacy
+`token` input), `app_token`, `feishu_app_secret`, `dingtalk_app_secret`, and
+`wecom_secret`. `saved_secrets` lists the canonical names of the slots with
+stored literal values. Configured environment variable names remain visible.
+
+#### `im_set`
+
+Save a Group's provider configuration. Normalize the supplied field names and
+credential references before comparing them with the current configuration
+under `im_state.lock`. An omitted, null or blank credential retains a saved
+literal or environment reference for the same slot only when both platform and
+destination match. This applies to the five slots listed for `im_config`.
+Mattermost destinations use the canonical site URL including its installation
+subpath. Feishu destinations use the effective API domain, with the China
+domain as the default. An explicit credential replaces the saved one. Ignore
+`saved_secrets` in write requests.
+
+Perform required-credential validation after this merge. A change of
+destination requires new credential input. With Web-owned configuration,
+delegate to the Web writer with the normalized request before merging any
+saved credentials. `POST /api/im/set` uses the same rules. An authenticated
+Web caller without instance administrator access can keep an existing host
+environment reference in its current field at the same platform and
+destination. Only an instance administrator can establish a new reference.
 
 #### `im_bind_chat`
 

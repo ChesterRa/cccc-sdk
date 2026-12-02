@@ -4,7 +4,7 @@ version = 3
 
 [[package]]
 name = "cccc-sdk"
-version = "0.4.63"
+version = "0.4.64"
 dependencies = [
  "serde",
  "serde_json",
