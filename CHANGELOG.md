@@ -3,6 +3,14 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.65]
+
+Targets CCCC 0.4.65 and updates the daemon IPC mirror. A new local message
+from an agent to a named native Codex member can include `native_session_ended`
+in `send_recipient_advisories` when the member's last receive registration
+ended with its session. Read the advisory through the generic IPC `send`
+result.
+
 ## [0.4.64]
 
 Targets CCCC 0.4.64 and updates the daemon IPC and Context Ops mirrors.

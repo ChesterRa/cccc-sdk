@@ -4,10 +4,14 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.64 daemon contract. Use generic `call` for
-`group_set_foreman`, for `ledger_search` with `kind: "messages"` or
-`has_attachments: true`, and for `im_config` and `im_set`. The client also
-provides `actor_avatar_update` and passes through reply cleanup details.
+This version targets the CCCC 0.4.65 daemon contract. The result of `send`
+through generic `call` can include `native_session_ended` in
+`send_recipient_advisories`.
+
+Use generic `call` for `group_set_foreman`, for `ledger_search` with
+`kind: "messages"` or `has_attachments: true`, and for `im_config` and `im_set`.
+The client also provides `actor_avatar_update` and passes through reply cleanup
+details.
 
 New 0.4.58-0.4.61
 operations, including `shutdown_preserving_agents` (never fall back to
@@ -40,7 +44,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.64"
+cccc-sdk = "0.4.65"
 ```
 
 ## Quick start

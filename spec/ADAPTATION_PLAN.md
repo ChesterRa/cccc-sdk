@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.64**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.65**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,14 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.65 alignment
+
+The daemon IPC mirror describes `native_session_ended`. A new local Send or
+`request_reply` from an agent to a named native Codex member can include that
+reason when the member's last receive registration ended with its session.
+Clients can read `send_recipient_advisories` and `send_advisory` through the
+generic `call` result for `send`. Read `runtime.delivery` for the outcome.
 
 ## 0.4.64 alignment
 

@@ -1,5 +1,8 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+0.4.65 aligns the contracts with CCCC 0.4.65. Use the generic IPC `send` result
+to read the optional `native_session_ended` advisory for native Codex.
+
 0.4.64 aligns the contracts with CCCC 0.4.64. TypeScript describes the optional
 terminal program report on `ActorInfo`. Use generic IPC calls for
 attachment-only event reads and for reading or saving IM configuration.
@@ -121,7 +124,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.64"
+cccc-sdk = "0.4.65"
 ```
 
 ```rust
@@ -145,7 +148,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.64**. `spec/core.json` records
+  release number. This version targets **0.4.65**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

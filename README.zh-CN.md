@@ -1,5 +1,7 @@
 # CCCC SDK — CCCC 官方客户端 SDK
 
+0.4.65 将规范对齐到 CCCC 0.4.65。原生 Codex 会话的 `native_session_ended` 提示可从通用 IPC `send` 的返回值读取。
+
 0.4.64 将规范对齐到 CCCC 0.4.64。TypeScript 为 `ActorInfo` 中可选的终端程序状态提供类型。只读取带附件的事件、读取或保存 IM 配置时，使用通用 IPC 调用。
 
 0.4.63 将规范对齐到 CCCC 0.4.63。停组后选择领班、按消息筛选账本使用通用 IPC 调用。TypeScript 提供运行时退役和启动等待字段的类型。
@@ -100,7 +102,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.64"
+cccc-sdk = "0.4.65"
 ```
 
 Rust 客户端会自动发现 `CCCC_HOME` 下的 Unix Socket/TCP daemon，并提供通用
@@ -111,7 +113,7 @@ Rust 客户端会自动发现 `CCCC_HOME` 下的 Unix Socket/TCP daemon，并提
 ## 版本策略与兼容性
 
 SDK 发布跟随 daemon 合约，而不是硬匹配 daemon 版本号：
-- Python、TypeScript/npm 和 Rust SDK 统一使用对应本体的版本号。本版面向 **0.4.64**。`spec/core.json` 记录用于契约验证的本体发布版本。
+- Python、TypeScript/npm 和 Rust SDK 统一使用对应本体的版本号。本版面向 **0.4.65**。`spec/core.json` 记录用于契约验证的本体发布版本。
 - 运行时兼容请用 `assert_compatible(...)` 指定所需 capability/op。
 
 我们保证兼容性的手段是“契约/能力”，而不是字符串版本号硬匹配：

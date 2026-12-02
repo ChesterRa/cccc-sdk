@@ -2,6 +2,9 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
+In 0.4.65, the result of calling `send` through `call()` can include
+`native_session_ended` in `send_recipient_advisories`.
+
 In 0.4.64, use `call()` with `has_attachments=True` in the arguments to
 `ledger_search` to read only messages with attachments. Read public IM
 configuration with `im_config` and save provider settings with `im_set`.
@@ -442,7 +445,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.64. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.65. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

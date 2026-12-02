@@ -5723,7 +5723,7 @@ PowerShell literals MUST escape every recognized single-quote delimiter, includi
 
 Retiring lifecycle identity MUST revoke ordinary tool and receiver authority while retaining the last CCCC-owned lifecycle record for local recovery. Dead-host records MAY also remain but MUST NOT appear as active directory sources or authorize work. Only the latest native ID, working directory and whitelisted provider configuration directory are used; this is not native conversation history or a transcript backup. A later lifecycle callback refreshes that same source's record and revision under the existing host/ID fencing rules. The command MUST safely quote native IDs and paths, select this `CCCC_HOME` and any captured `CODEX_HOME` / `CLAUDE_CONFIG_DIR`, and run in the last recorded directory when known. `shell` describes the CCCC host's command syntax, never the browser's OS: POSIX on Linux/macOS, PowerShell on native Windows. Codex's immutable source binding can supply its native thread ID if metadata is missing; a Claude host/source identifier MUST NOT be substituted for a conversation ID. Without a captured Claude native ID, offer only the original runtime's session picker. Returning these commands does not execute a native resume or transfer membership. A later native receive attachment follows the restoration rules below; native resume can consume queued work and model credits.
 
-`local_session_conversation` (global write): `{ source_ids: string[], source_id?: string, title?: string, direct?: boolean }` creates an ordinary Group for 1–16 selected connected sources, including the optional caller. Returns `{ group_id, group, reused }`. `direct=true` MAY reuse an existing Group with the exact source set and enabled memberships. The private Web **Create from existing sessions** choice MUST pass `direct=false` for every selection size and explicitly create a new Group. Native direct-message reuse remains unchanged. In the private Web, submitting selected sessions from **Add Agent → Add existing sessions** adds them to the explicit Group; with zero selected sessions the submit action MUST stay disabled rather than navigating or changing membership. Working directories become attached scopes without changing registry project defaults. Source-initiated Group/Actor creation events use `by=svc:cccc.local-session` and retain the initiating `source_id`; human-initiated creation uses `by=user`.
+`local_session_conversation` (global write): `{ source_ids: string[], source_id?: string, title?: string, direct?: boolean }` creates an ordinary Group for 1–16 selected connected sources, including the optional caller. Returns `{ group_id, group, reused }`. `direct=true` MAY reuse an existing Group with the exact source set and enabled memberships. The private Web **Create from existing sessions** choice MUST pass `direct=false` for every selection size and explicitly create a new Group. Native direct-message reuse remains unchanged. In the private Web, submitting selected sessions from **Add Agent → Native session** adds them to the explicit Group; with zero selected sessions the submit action MUST stay disabled rather than navigating or changing membership. Working directories become attached scopes without changing registry project defaults. Source-initiated Group/Actor creation events use `by=svc:cccc.local-session` and retain the initiating `source_id`; human-initiated creation uses `by=user`.
 
 Native MCP `cccc_session` MUST validate parameters for the selected action before
 any daemon side effect. `list` accepts only `action`; `conversation` accepts
@@ -6473,7 +6473,7 @@ Result:
   mail_advisory?: string         // fixed note, present with mail_recipient_advisories
   send_recipient_advisories?: {  // new Send or request_reply from an agent; see below
     actor_id: string
-    reasons: ("disabled" | "group_paused" | "group_stopped" | "native_host_exited")[]
+    reasons: ("disabled" | "group_paused" | "group_stopped" | "native_host_exited" | "native_session_ended")[]
   }[]
   send_advisory?: string         // fixed note per kind of reason, present with send_recipient_advisories
 }
@@ -6540,10 +6540,18 @@ stopped Group, so no delivery is attempted and no `runtime.delivery` appears.
 When none of those applies, `native_host_exited` names a native Codex member
 whose session is registered on this computer and whose recorded host process
 has positively exited, as read from that registration when the message is
-sent. This reason does not change delivery: the message takes the usual
-delivery path, and `runtime.delivery` reports its outcome. It is not reported for
-other native runtimes or device sources, or when the registration or the
-process check is unreadable or inconclusive. `send_advisory` covers only the
+sent. `native_session_ended` names a native Codex member on this computer
+whose last registration was retired by a matching lifecycle End (the
+`session_ended` recovery state); CCCC attempts no delivery to it until the
+same conversation registers again, and the reason does not say whether a
+Codex window shows that conversation. Neither reason changes delivery: the
+message takes the usual delivery path, and `runtime.delivery` reports its
+outcome. They are not reported for other native runtimes or device sources, for
+a registration retired because its integration was disabled, while the
+integration is disabled or the source's CCCC access is removed, or when the
+registration or the integration or access state is unreadable. An unreadable or
+inconclusive host process check cannot produce `native_host_exited`.
+`send_advisory` covers only the
 kinds of reason present. An enabled Actor whose process CCCC manages is not
 listed when it is not running, because delivery starts it. A message from the
 user gets neither field, and a result without them does not mean that every
