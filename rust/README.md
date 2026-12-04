@@ -4,9 +4,13 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.65 daemon contract. The result of `send`
-through generic `call` can include `native_session_ended` in
-`send_recipient_advisories`.
+This version targets the CCCC 0.4.66 daemon contract. `context_sync` can
+return `task_revisions` for a committed write. To guard a subsequent
+update, pass the revision as `if_task_rev` in its `task.update` operation
+in `context_sync`.
+
+The result of `send` through generic `call` can include
+`native_session_ended` in `send_recipient_advisories`.
 
 Use generic `call` for `group_set_foreman`, for `ledger_search` with
 `kind: "messages"` or `has_attachments: true`, and for `im_config` and `im_set`.
@@ -44,7 +48,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.65"
+cccc-sdk = "0.4.66"
 ```
 
 ## Quick start

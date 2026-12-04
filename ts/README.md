@@ -2,6 +2,10 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
+In 0.4.66, `contextSync()` can return `task_revisions` for a committed
+write. To guard a subsequent update, pass the revision as `if_task_rev`
+in its `task.update` operation in `contextSync()`.
+
 In 0.4.65, the result of calling `send` through `call()` can include
 `native_session_ended` in `send_recipient_advisories`.
 
@@ -453,7 +457,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.65. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.66. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.65**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.66**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,23 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.66 alignment
+
+The daemon IPC and Context Ops mirrors describe the optional
+`task_revisions` result of `context_sync`. The existing SDK methods return
+the map when the daemon includes it. Use its revision for a subsequent
+`if_task_rev` guard in a `task.update` operation passed to `context_sync`.
+When merging with existing fields, read their current values first. Dry runs
+and writes with no surviving, directly targeted tasks omit the map.
+
+The `tracked_send` result on successful replay identifies the task created
+by the first call. The daemon appends that task's reference after any
+caller-supplied references.
+
+The mirrors also document team-rule and instruction-file notices, MCP
+`reviewed_body`, and the Web global event stream. The last two are specific
+to their respective ports.
 
 ## 0.4.65 alignment
 

@@ -100,6 +100,10 @@ Permission: `foreman` or `user`.
 
 Notes:
 - Partial patch: only provided fields are updated. A provided `constraints` replaces the whole list.
+- A committed change to `constraints` is announced to running local native sessions on their next delivery
+  that has room for it, as a pointer to the current rules (see "Team-rules notice" in
+  `CCCC_DAEMON_IPC_V1.md`). Writing the same list again announces nothing. An absent list and an
+  empty list are equivalent for the notice. Clearing a nonempty list still announces a change.
 - Daemon sets `updated_by` and `updated_at` automatically.
 - `project_brief_stale` is a manual marker that only the foreman or user sets.
   It refers to `project_brief` and defaults to false; false does not show that
@@ -446,6 +450,16 @@ If `context_sync.args.dry_run == true`, the daemon MUST NOT persist changes and 
 
 A `task.create` entry also carries `task_id`: the task the operation created or,
 for a replayed `client_request_id`, the existing task, with `replayed: true`.
+
+A successful non-dry-run response includes `task_revisions` when at least one
+task directly targeted by the batch still exists. It maps each such task ID to
+its revision in this batch's final committed snapshot. This includes created or
+replayed tasks and unchanged targets. Tasks deleted by the batch are omitted.
+The field is absent for dry runs and batches with no surviving task targets.
+Clients can use these values in a subsequent `if_task_rev` guard. A replayed
+create returns the revision of the existing task. Read its current field values
+before merging or appending to them using that revision. The `context.sync`
+event keeps its existing payload.
 
 A Foreman's write that holds a task operation also carries `review_reminder: string`
 once at least 10 top-level tasks have been finished since the last reminder. The

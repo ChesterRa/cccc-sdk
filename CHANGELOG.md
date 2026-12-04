@@ -3,6 +3,15 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.66]
+
+Targets CCCC 0.4.66 and updates the daemon IPC and Context Ops mirrors.
+Successful `context_sync` writes can return `task_revisions`, which clients
+can use for subsequent `if_task_rev` guards. Dry runs omit the field.
+With `tracked_send`, a successful replay returns the original event and
+the task that the first send created, even when the message also carries
+caller-supplied task references.
+
 ## [0.4.65]
 
 Targets CCCC 0.4.65 and updates the daemon IPC mirror. A new local message
