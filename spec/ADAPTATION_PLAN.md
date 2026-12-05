@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.66**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.67**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,31 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.67 alignment
+
+Use the generic IPC `call` for these operations. `reply_request_answer` can
+include attachments already in the Group's blob store. A replay with the same
+`client_id` compares attachment paths and titles in order as well as the
+answer. Chet's unattended answer cannot carry files. The Web upload preflight
+for `operation: "answer"` has its own argument block and compares staged file
+identities before storage. It does not reserve the answer. If the requester
+currently uses a session on a paired device, a file-bearing answer fails with
+`attachments_unsupported`. Remove the files to answer with text only while
+the request is open.
+
+For `actor_runtime_switch` to a paired session, read `source_id` and
+`source_revision` through `session_node_source_list` and include that
+revision as `expected_source_revision` in a `kind: "device"` target. This
+keeps the member's default scope on the hub. The device directory is display
+metadata.
+
+The administrator's `local_session_recovery` result for a paired session
+includes `remote: true` and an empty command. It can report
+`device_access_ended` when persisted grant state proves access ended. A new
+local agent Send or reply request to a named member can report the same
+reason in `send_recipient_advisories`. Use `runtime.delivery` to determine
+the delivery outcome.
 
 ## 0.4.66 alignment
 

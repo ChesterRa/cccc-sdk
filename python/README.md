@@ -2,6 +2,10 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
+In 0.4.67, use generic `call()` for answering with existing Group
+attachments, switching a member to a paired device session, and reading
+device recovery status.
+
 In 0.4.66, `context_sync()` can return `task_revisions` for a committed
 write. To guard a subsequent update, pass the revision as `if_task_rev`
 in its `task.update` operation in `context_sync()`.
@@ -449,7 +453,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.66. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.67. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

@@ -3,6 +3,27 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.67]
+
+Targets CCCC 0.4.67 and updates the daemon IPC mirror.
+
+- `reply_request_answer` accepts attachments already in the Group's blob
+  store and stores them in the answer's `data.attachments`. Replaying the
+  same `client_id` compares attachment paths and titles in order, as well
+  as the answer. The `message_upload_preflight` operation `"answer"` has
+  a separate argument block for staged file identities. A file-bearing
+  answer to a requester on a paired device returns
+  `attachments_unsupported`. The open request can be answered without files.
+- `actor_runtime_switch` accepts `kind: "device"` and
+  `expected_source_revision` from the paired target listed by
+  `session_node_source_list`. The member keeps its default scope on the hub.
+- The administrator recovery result for a paired session includes
+  `remote: true` and an empty command. The `device_access_ended` state
+  requires persisted evidence that the grant was revoked, replaced or removed.
+  The generic IPC `send` result can report this reason in
+  `send_recipient_advisories` for an agent's new local Send or reply request
+  to a named member. Delivery outcomes remain in `runtime.delivery`.
+
 ## [0.4.66]
 
 Targets CCCC 0.4.66 and updates the daemon IPC and Context Ops mirrors.

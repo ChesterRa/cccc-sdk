@@ -1,5 +1,9 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+0.4.67 aligns the daemon IPC contract with CCCC 0.4.67. Use generic IPC calls
+for answers with Group attachments, switching to a session on a paired
+device, and reading that member's recovery status.
+
 0.4.66 aligns the contracts with CCCC 0.4.66. Read optional `task_revisions`
 from the `context_sync` result to guard subsequent task updates.
 
@@ -127,7 +131,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.66"
+cccc-sdk = "0.4.67"
 ```
 
 ```rust
@@ -151,7 +155,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.66**. `spec/core.json` records
+  release number. This version targets **0.4.67**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

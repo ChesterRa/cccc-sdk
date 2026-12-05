@@ -4,7 +4,11 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.66 daemon contract. `context_sync` can
+This version targets the CCCC 0.4.67 daemon contract. Use generic `call`
+for answers with existing Group attachments, paired device session switches,
+and reading device recovery status.
+
+`context_sync` can
 return `task_revisions` for a committed write. To guard a subsequent
 update, pass the revision as `if_task_rev` in its `task.update` operation
 in `context_sync`.
@@ -48,7 +52,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.66"
+cccc-sdk = "0.4.67"
 ```
 
 ## Quick start
