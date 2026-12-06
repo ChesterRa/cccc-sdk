@@ -1,5 +1,9 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+0.4.68 aligns the daemon IPC and Context Ops contracts with CCCC 0.4.68.
+The daemon can report `antigravity_login_required` when an Antigravity ACP
+member needs to sign in.
+
 0.4.67 aligns the daemon IPC contract with CCCC 0.4.67. Use generic IPC calls
 for answers with Group attachments, switching to a session on a paired
 device, and reading that member's recovery status.
@@ -131,7 +135,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.67"
+cccc-sdk = "0.4.68"
 ```
 
 ```rust
@@ -155,7 +159,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.67**. `spec/core.json` records
+  release number. This version targets **0.4.68**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

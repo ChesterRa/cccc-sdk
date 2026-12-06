@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.67**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.68**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,18 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.68 alignment
+
+The daemon IPC mirror documents `antigravity_login_required` for an
+explicit Antigravity ACP sign-in refusal during session creation or load.
+The SDKs expose the daemon's error code and details through their existing
+IPC error objects. Read `runtime_confirmation_pause_reason` for a member's
+current credential-pause reason, and use an explicit start after signing in.
+
+The daemon IPC and Context Ops mirrors describe the `context_sync` result
+as returned by the daemon. The separate `group_space_sync` operation
+reads legacy lane status.
 
 ## 0.4.67 alignment
 

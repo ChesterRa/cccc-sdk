@@ -4,9 +4,11 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets the CCCC 0.4.67 daemon contract. Use generic `call`
-for answers with existing Group attachments, paired device session switches,
-and reading device recovery status.
+This version targets CCCC 0.4.68. The daemon can report
+`antigravity_login_required` when an Antigravity ACP member needs to sign in.
+
+In 0.4.67, use generic `call` for answers with existing Group attachments,
+paired device session switches, and reading device recovery status.
 
 `context_sync` can
 return `task_revisions` for a committed write. To guard a subsequent
@@ -52,7 +54,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.67"
+cccc-sdk = "0.4.68"
 ```
 
 ## Quick start

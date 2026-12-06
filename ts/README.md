@@ -2,6 +2,9 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
+This version targets CCCC 0.4.68. The daemon can report
+`antigravity_login_required` when an Antigravity ACP member needs to sign in.
+
 In 0.4.67, use generic `call()` for answering with existing Group
 attachments, switching a member to a paired device session, and reading
 device recovery status.
@@ -461,7 +464,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.67. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.68. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

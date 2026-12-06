@@ -3,6 +3,18 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.68]
+
+Targets CCCC 0.4.68 and updates the daemon IPC and Context Ops mirrors.
+
+- When Antigravity ACP explicitly requires sign-in during session creation
+  or load, the daemon can return `antigravity_login_required`. Read
+  `runtime_confirmation_pause_reason` for the member's current pause reason.
+  Start the member again after signing in.
+- The documented `context_sync` result matches the daemon output. It
+  omits the unused `space_sync` field. Use the separate `group_space_sync`
+  operation to read legacy lane status.
+
 ## [0.4.67]
 
 Targets CCCC 0.4.67 and updates the daemon IPC mirror.
