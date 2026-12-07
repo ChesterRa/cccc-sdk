@@ -998,6 +998,78 @@ Other errors leave the expiry to be retried with the same arguments.
 
 ### 8.2 Observability (Global)
 
+#### `host_status`
+
+Read an in-memory snapshot of the operating system visible to the daemon.
+
+Args: none. A nonempty args object returns `invalid_args`.
+
+Result:
+```ts
+{
+  sampled_at: string; // UTC ISO 8601
+  platform: "linux" | "macos" | "windows" | "unsupported";
+  environment: "host" | "wsl";
+  memory: {
+    total_bytes: number;
+    available_bytes: number;
+    basis: "linux_mem_available" | "macos_free_inactive" | "windows_available_physical";
+  } | null;
+  swap: { total_bytes: number; used_bytes: number } | null;
+  disk: { total_bytes: number; available_bytes: number } | null;
+  cgroup: {
+    limit_bytes: number;
+    usage_bytes: number;
+    inactive_file_bytes: number;
+    headroom_estimate_bytes: number;
+    scope: "process" | "ancestor";
+  } | null;
+  cpu: {
+    logical_count: number | null;
+    busy_percent: number | null;
+    window_ms: number | null;
+  };
+  load: { one: number; five: number; fifteen: number } | null;
+}
+```
+
+- `host` describes the daemon's OS view. In WSL the reading describes the Linux
+  view, and `environment` is `wsl`. CPU and OS memory readings have this scope.
+  On Linux, available memory uses `MemAvailable`. macOS reports free plus
+  inactive pages as an estimate. Windows reports available physical memory
+  from `GlobalMemoryStatusEx`.
+- Disk space is for the file system containing this daemon's `CCCC_HOME`.
+  Unix reports the space available to an unprivileged process. Windows
+  reports total capacity and available space as seen by the calling
+  account, including any quota. In WSL this is the Linux view of the file
+  system. Zero available bytes is a valid reading. When the file system's
+  space cannot be read, only the disk field is null.
+- The Linux cgroup reading describes the finite cgroup v2 limit that gives the
+  lowest estimated remaining memory among the daemon's visible cgroup and
+  ancestors. All fields describe that one level. `scope` is `process` when
+  that level is the sampling process's own cgroup, here the daemon's, and
+  `ancestor` when it lies above it. The estimate subtracts the
+  nonnegative usage after deducting `inactive_file` from the limit, with a
+  floor of zero. The estimate covers visible levels and varies with reclaim.
+  A null cgroup means no finite limit could be verified. CPU time is sampled
+  at the OS level.
+- CPU busy percent is the share of non-idle time between two counter readings.
+  `window_ms` is their elapsed interval. On a cache miss, the daemon can use
+  the previous CPU observation if it is available and at most 30 seconds
+  old when sampling starts. Otherwise it takes a short pair about 250 ms
+  apart. A missing or invalid counter delta gives null for both percentage
+  and window. Load averages are in OS load units over
+  one, five and fifteen minutes. Windows supplies neither a load average nor
+  swap usage through this operation.
+- Readers of the same daemon data directory share a recent snapshot for up
+  to two seconds and can use `sampled_at` to know its freshness. Collection
+  happens on demand, without an idle timer, configuration changes or ledger
+  writes.
+- The local daemon transport uses the trust boundary in §7.1.
+  `GET /api/v1/host-status` exposes the usual response envelope to a private
+  Web administrator. Exhibit mode and non-administrators are denied. This
+  reading is instance-wide and carries no Group or member identity.
+
 #### `observability_get`
 
 Args: none
@@ -4673,8 +4745,54 @@ When a running headless Actor has no authoritative local turn state,
 `effective_working_reason=headless_running_state_unknown`.
 `effective_working_updated_at` and `effective_active_task_id` remain null.
 Process liveness or a last message timestamp MUST NOT establish idle state or
-its duration. Existing managed-session and Dots execution observations keep
+its duration. Managed-session, DeepSeek and Web Model turn observations keep
 precedence over this fallback.
+
+For a running member served by a DeepSeek session, the process that owns the
+turn reports its in-memory observation for the current session generation.
+A recorded start reports `working` with `headless_turn_active` and the turn
+ID in `effective_active_task_id`. A recorded completion or cancellation
+reports `idle` with `headless_turn_idle`. A recorded failure reports `error`
+with bounded, private-value-redacted diagnostic text or `headless_turn_failed`.
+The timestamp comes from the recorded event, and a terminal clears the turn
+ID. A running session with no observation, including a retained older owner
+that does not expose one, uses the fallback above. A stopped session reports
+`stopped`. The observation lives in the process that holds the turn. A
+retained owner can keep reporting an active turn across a daemon restart.
+
+A push session started before the Actor was saved with one of the runtimes
+below keeps its existing working-state observation while it runs; for a
+headless session without authoritative turn information, that is the fallback
+above.
+
+A running ChatGPT Dots (`chatgpt_dots`), ChatGPT Web Model (`web_model`) or
+Grok Web Model (`grok_web_model`) Actor whose effective runner is headless
+reports CCCC's turn for it, read from the canonical active turn that a claim
+sets and completion clears:
+- With a claimed turn the state is `working`, and `effective_active_task_id`
+  carries the CCCC turn ID, not a task ID. For Dots and Grok this holds only
+  while the turn's execution is current, the same condition their runtime
+  panels show as working; `effective_working_updated_at` is then the
+  execution's claim time. A browser turn has a null timestamp.
+- A Dots or Grok turn whose execution is no longer current, for example after
+  a stop, restart, unbinding or Group pause, stays open for the user to
+  resolve. It reports `waiting` with `dots_execution_interrupted` or
+  `web_model_turn_interrupted`, and a null timestamp and task ID.
+- Without a claimed turn the state is `idle` with a null timestamp: idle polls
+  and browser heartbeats rewrite the stored record, so its time does not say
+  when the Actor became idle. Whether the connection can receive work is shown
+  by the Actor's runtime panel, not by this state.
+- When a Dots or Grok execution cannot be read, the state is `unknown` with
+  `dots_state_unavailable` or `web_model_turn_state_unavailable`.
+
+The other reasons are `dots_event_turn` for Dots and `web_model_turn` for the
+two Web Models. A browser delivery problem is reported by
+`web_model_delivery_attention`, described below, which does not change this
+state.
+
+The working-state fields are an observation at read time. They do not reserve
+the Actor for the caller: a later send or task assignment is not conditioned
+on the state that was read.
 
 A primary PTY for a runtime with a startup input gate may publish
 `runtime_startup_input: { generation: string; manual_release?: true }` while its first automatic input
@@ -4724,11 +4842,19 @@ Runtime.
 
 Actor rows may also include `runtime_confirmation_paused: boolean`. When true,
 automatic retries are paused after a managed Claude confirmation or Hermes first
-setup ended before connection, a managed Antigravity ACP, Qoder or Vibe member requires
-credentials, or an ordinary primary terminal exited before passing its startup input gate.
-For Antigravity ACP this is the `session/new` or `session/load` refusal from `agy acp`
-with code -32000 and message `Authentication required` (`antigravity_login_required`);
-other session failures, such as a saved session that no longer exists, keep their own error.
+setup ended before connection, a managed member requires credentials (Antigravity, Copilot,
+Kimi Code, Kiro, Droid, Qoder or Vibe in ACP mode, or Grok Build), or an ordinary primary
+terminal exited before passing its startup input gate.
+Each credential pause follows one recognized refusal with code -32000 and has its own code.
+The message `Authentication required` to `session/new` or `session/load` comes from
+`agy acp` (`antigravity_login_required`), Copilot (`copilot_login_required`) or Kimi Code
+(`kimi_login_required`). Kiro's message begins `Authentication required.`
+(`kiro_login_required`) and Droid's `Authentication required:` (`droid_login_required`),
+for either request. Grok Build's `Authentication required` counts only for `session/new`
+(`grok_login_required`); a refused `session/load` of a matching saved member session
+follows Grok's resume-failure rule below.
+The Qoder and Vibe refusals are described with those Runtimes below. Other session
+failures, such as a saved session that no longer exists, keep their own error.
 As with Qoder, Group start continues with the other members, a delivery that triggered the
 launch remains retryable while later messages wait without launching, and a refusal that also
 blocks restoring a previous running session after an explicit restart or new-session attempt
@@ -4745,7 +4871,10 @@ daemon, a daemon restart clears it. A session owner keeps it across a daemon
 restart and drops it when the member's session there is retired, for example by
 `actor_stop`. An ACP credential pause is held by the daemon because no managed
 session was established. The daemon may publish `headless.session.exited`
-with reason `antigravity_login_required`, `qoder_login_required` or `vibe_credentials_required` so clients can refresh Actor status.
+with the reason set to one of these codes (`antigravity_login_required`,
+`copilot_login_required`, `kimi_login_required`, `kiro_login_required`,
+`droid_login_required`, `grok_login_required`, `qoder_login_required` or
+`vibe_credentials_required`) so clients can refresh Actor status.
 `runtime_confirmation_pause_reason` is read-only. It contains
 the applicable credential error code, or `null` when there is no specific
 reason. Clients SHOULD use this reason even if the Actor's saved launch
@@ -4756,6 +4885,19 @@ daemon predates it), not that retries are enabled. Runtime/Profile changes are
 considered when evaluating the observation; reads do not start work. The `actor`
 returned by `actor_update`, `actor_start`, `actor_stop`, `actor_restart` and
 `actor_new_session` carries the same projection.
+
+Rows for a ChatGPT Web Model (`web_model`) Actor include
+`web_model_delivery_attention: "ambiguous" | "blocked" | "failed" | null`, what its
+browser delivery waits for from the user: a batch may be unsent in the
+conversation and delivery is paused until the user checks it (`ambiguous`), an
+unsent draft in the conversation holds the queue (`blocked`), or delivery failed
+(`failed`). It is the delivery state the Web Model runtime panel shows for the
+browser target, counted only when that target was written for the Actor's current
+conversation binding (its binding revision or URL still matches); without a
+binding it is `null`. It is a read-only projection: it MUST NOT change delivery,
+retries or the effective working state, and reads MUST NOT start work. Running
+Actors' `actor.activity` snapshots carry the same field, so a change of this value
+alone publishes an ordinary activity event.
 
 Each row's `effective_scope` is the `group_show.effective_scope` projection
 evaluated for that row's Actor rather than the caller, with the same shape and
@@ -4806,7 +4948,9 @@ keeps the current report while the program continues running.
 If only the terminal reports changed, `actor.activity.data` includes
 `terminal_program_only: true`. Clients MUST apply only the terminal report
 projection from such an event. Ordinary activity changes keep their existing
-working-state projection.
+working-state projection. A changed `web_model_delivery_attention` makes the
+event ordinary; in an ordinary event, `null` clears an earlier value and an
+absent field leaves it unchanged.
 
 This field is for displaying the program's own report. It includes no program
 text, task IDs, or progress. It MUST NOT change the effective working state,
@@ -5048,6 +5192,45 @@ Notes:
 - Optional official ACP Actors have no native TUI. The daemon retains ordinary ledger delivery in FIFO order while a prompt is active, admits it on live same-session provider activity or the prompt response, and projects normalized progress/completion through the existing headless journal. Replay or foreign-session events MUST NOT admit work. Permission requests are interactive unless the effective command selects unrestricted policy; user controls MUST bind the exact session generation and pending request, and grant at most one operation. Cancel/stop MUST retire pending permissions. Provider end_turn means a completed protocol turn, not proof that the task succeeded. An ACP prompt whose admission cannot be confirmed MUST settle its existing runtime.delivery claim as ambiguous and leave the automatic retry lane, including after session or daemon replacement. This MUST NOT be reported as accepted or downgraded to a retryable failure during worker shutdown. A failed prompt submission before confirmed admission MUST also expose a bounded, private-value-redacted diagnostic in the existing Actor control execution record, including numeric JSON-RPC code when available. It MUST NOT fabricate provider admission or a completed turn, expose arbitrary provider error data, or report user cancellation as provider rejection. An admitted failed turn MUST project headless.turn.failed with its normalized provider error, so existing journal/SSE consumers can distinguish incomplete work.
 - With session resume enabled, an Antigravity ACP Actor MUST attempt to load the original provider session ID from a receipt written by `agy acp` (`agy-acp`) when the receipt format, workspace, command fingerprint and effective Gemini data directory still match. Switching from an earlier CCCC-specific data directory to agy's default store selects a new session. A successful load records `agy-acp` against that ID. A failed load, or a failure to reapply session options after it, preserves the receipt and reports the provider's failure.
 - For linked actors (`profile_id` set), `actor_start` and `actor_restart` first resolve profile runtime config and profile secrets.
+- For a directly launched terminal, a member in optional native ACP mode, or a
+  Hermes member with a terminal viewer, CCCC looks for a bare program on the
+  member's effective `PATH` first. Relative search entries are resolved from the
+  member's working directory. If that search finds no program, the launch can
+  also find it beside CCCC. An explicit relative command names a file relative
+  to the member's working directory. CCCC prepares the child's MCP environment
+  separately.
+  Setup commands that invoke the same native CLI use the selected executable.
+- A managed launch for Claude Code, Codex, OpenCode, Kilo, Grok Build or Pi
+  searches the member's effective `PATH` for a bare program from its working
+  directory first. When that search misses, CCCC looks beside the selected
+  `cccc`. Each adapter applies its usual explicit-path and executable checks.
+  The launch uses its selected executable for provider setup and any attached
+  terminal. A managed Codex receipt matches the actual app-server command, so
+  changing the selected executable's path is a command change for resume.
+- On Linux, the child's `PATH` starts with
+  `<CCCC_HOME>/daemon/path-entry/<key>/`, where `<key>` is the first 16
+  hexadecimal digits of the SHA-256 of the selected public `cccc` launcher's
+  absolute path. That directory holds only `cccc`, a symbolic link to the
+  launcher as the selection spells it, so it must be writable and on a file
+  system that supports symbolic links. The rest of the member's effective
+  `PATH` follows unchanged; CCCC does not add its installation directory.
+  `CCCC_CLI` and the MCP command CCCC passes to a Runtime for its session keep
+  the selected launcher. A persistent entry that names a bare `cccc`, such as
+  the one Antigravity's terminal mode registers, resolves through the child's
+  `PATH` to the dedicated entry. CCCC reuses a link that already names the
+  launcher and creates a missing one atomically. A link with another target, a
+  regular file in its place, or a failure to create the directory or link or
+  to compose the child's `PATH` fails that launch with an error that names
+  `CCCC_HOME/daemon/path-entry`. Processes already running, attached external
+  sessions, browser Web Model members and the daemon itself are not affected.
+  A lookup against the child's `PATH` uses that order. When a bare program that
+  CCCC itself launches is missing from the member's `PATH` (the member's
+  Runtime, or a setup or MCP registration command), CCCC looks for it beside
+  the selected `cccc` and uses that absolute path for that call only. A
+  standalone Chet or Voice Secretary launch does the same, except on Codex,
+  where a bare `codex` command is looked up on its launch `PATH`, as before.
+  The beside lookup is only for commands CCCC launches. On macOS and Windows,
+  CCCC places the selected `cccc`'s directory first in the child's `PATH`.
 - Saving Runtime configuration does not itself replace a running session. `actor_start` remains idempotent while a registered session is running. An unrelated failed native resume receipt MUST NOT turn Start into Restart or alter a healthy managed or native surface. Resume retry MUST match the resolved Runtime and receipt transport, and apply only when stopped or explicitly restarting; a registered Claude workspace-trust recovery is the explicit pending-start exception. A surviving attached terminal MUST NOT make a disconnected managed registration count as running; Start MUST retry its cleanup and report any failure before launching a replacement. Stop/restart MUST retire registered ownership by Group/Actor identity independently of the saved Runtime; restart MUST NOT start a second backend after a reported cleanup failure. Lifecycle status MUST follow registered sessions until explicit restart applies the saved configuration.
 - Message delivery and its transport record MUST also follow the registered running surface. Saving ACP mode on a live native PTY MUST preserve native delivery until explicit restart or the next start; a live managed session continues managed delivery after saving native mode. A registered Claude workspace-trust prompt MUST remain pending recovery rather than becoming a native task-input surface, including after a saved Runtime edit.
 - A running surface keeps the Runtime and submit settings it launched with until a launch replaces it; saved values apply from that launch. A delivery records its outcome on the transport that claimed it, even if the owner changes first. When the claiming PTY is gone and the saved configuration pulls, work it never wrote returns as `unsubmitted` on that transport for the next pull, and work it may have written is recorded `ambiguous`.
@@ -6281,6 +6464,35 @@ without a delivery attempt, Mail the recipient has already read, closed reply
 requests, and other receipt states or failures without `retryable: true`.
 Reading a status does not schedule or retry
 delivery.
+
+For a `chat.message` with a ChatGPT Web Model browser-delivery observation,
+`ledger_statuses` projects the latest matching `web_model.browser_delivery.*`
+record in ledger order: one that lists the message in `data.event_ids` (or in
+`data.trigger_event_id` when that list is empty):
+
+```ts
+web_model_delivery_status: {
+  state: "submitting" | "submitted" | "bound" | "pending" | "ambiguous" | "failed"
+  actor_id: string
+  delivery_id: string          // the browser batch
+  updated_at: string           // that record's event.ts
+  detail: string               // reason first for ambiguous and failed, evidence first otherwise; may be empty
+  submission_evidence?: string // the record's browser evidence, such as composer_occupied
+  recovery_closed?: true       // ambiguous only; see below
+}
+```
+
+`recovery_closed` marks an ambiguous batch that the member's saved browser
+target has moved past: the target resolved it after review, has since recorded
+a draft block or a failure under the same batch, or has moved on to a later
+batch. The batch stays unverified, but nothing is left to check and resume.
+Without a saved target or batch to compare, the field is absent.
+
+The projection leaves out the record's provider, target and conversation
+addresses, and omits reason or evidence text containing `://`.
+Reading it changes nothing; whether a reader may check or resume the batch is
+decided by the browser recovery operations, not by this field. Queries with
+`with_obligation_status` decorate the message with `_web_model_delivery_status`.
 
 `cccc ledger search --with-obligation-status` exposes this projection on its
 matching messages.
@@ -8109,7 +8321,7 @@ origin. Every value of the member's explicit launch environment counts,
 whether it comes from public or private settings or a linked Profile. Only the
 fields the launch overwrites (`CCCC_HOME`, `CCCC_GROUP_ID`, `CCCC_ACTOR_ID` and
 `CCCC_CLI`) are exempt. An explicit `PATH` is protected both as configured and
-as passed to the provider after CCCC adds its executable directory.
+as passed to the provider after CCCC prepends its PATH entry.
 Inherited values count under credential names or when they carry authorization
 headers or URLs with user information. This includes a proxy address with user
 information and an implicit HTTP scheme under `HTTP_PROXY`, `HTTPS_PROXY` or
@@ -9722,7 +9934,7 @@ Args:
   lane: "work" | "memory"
   action?: "list" | "generate" | "download"
   kind?: "audio" | "video" | "report" | "study_guide" | "quiz" | "flashcards" | "infographic" | "slide_deck" | "data_table" | "mind_map"
-  options?: Record<string, unknown> // for action=generate
+  options?: Record<string, unknown> // for action=generate; language selects output language
   wait?: boolean // action=generate only; default false
   save_to_space?: boolean // generate/download local-save behavior; default false
   output_path?: string // optional local path override
@@ -9745,6 +9957,9 @@ return after remote generation starts with `saved_to_space=false`; the caller
 can later list or download the artifact. It MUST NOT claim that a local file was
 saved. `wait=true` plus `save_to_space=true` performs the wait and local save
 before returning or reports a provider timeout/failure.
+
+Quiz and flashcard generation include `options.language` when supplied.
+NotebookLM chooses their output language when the option is omitted.
 
 When `save_to_space=true`, the implementation MUST validate the local
 destination and kind/format download capability before creating the remote
@@ -10303,6 +10518,7 @@ Args:
     pending_conversation_url?: string
     auto_bind_new_chat?: boolean
     resolved_pending_new_chat?: boolean
+    submission_evidence?: string  // ambiguous and failed only; see below
   }
 }
 ```
@@ -10313,6 +10529,12 @@ Result:
 ```
 
 Each call appends an ordinary `web_model.browser_delivery.<state>` event.
+For `ambiguous` and `failed`, the event's `error` holds `detail`, the readable
+reason, and `submission_evidence` holds the browser's machine-readable evidence
+code, such as `composer_occupied` for a batch held back because a different
+draft occupied the composer, trimmed and cut to 128 characters; an empty value
+is omitted. For the other states, `detail` is itself the evidence and is stored
+as `submission_evidence`; a separate `submission_evidence` argument is ignored.
 `submitted` and `bound` MUST settle every referenced runtime claim as
 `runtime.delivery=accepted`; `ambiguous` and `failed` settle it with the matching
 terminal outcome. `failed` means nothing was handed to the conversation: it

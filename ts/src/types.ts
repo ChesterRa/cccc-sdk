@@ -1688,6 +1688,8 @@ export interface ActorInfo {
     waiting_for: 'permission' | 'question' | 'auth' | null;
   };
   runtime_observation_error?: unknown;
+  /** ChatGPT Web Model rows: what browser delivery waits for from the user; null when nothing. */
+  web_model_delivery_attention?: 'ambiguous' | 'blocked' | 'failed' | null;
   /** Present only for externally owned Actors. */
   external_session_kind?: 'local' | 'device';
   /** When CCCC recorded that a saved conversation was not resumed; not provider creation time. */

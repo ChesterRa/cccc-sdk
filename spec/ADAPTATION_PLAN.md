@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.68**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.69**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,26 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.69 alignment
+
+Read the daemon host snapshot through generic `call` with `host_status` and
+empty args. The SDKs add no helper for it; the result shape is in the daemon
+IPC mirror. It is instance-wide and carries no Group or member identity.
+
+Rows of running members report DeepSeek turns, and CCCC's turns for ChatGPT
+Dots, ChatGPT Web Model and Grok Web Model members whose effective runner is
+headless, through the existing `effective_working_state` and
+`effective_working_reason` fields. A DeepSeek failure can carry diagnostic
+text as its reason. The state is
+an observation at read time, not a reservation. The new credential-pause codes
+(`copilot_login_required`, `kimi_login_required`, `kiro_login_required`,
+`droid_login_required`, `grok_login_required`) arrive through the existing
+IPC error objects and `runtime_confirmation_pause_reason`.
+
+TypeScript types `web_model_delivery_attention` on `ActorInfo`; Python and Rust
+return it in the raw result. All three return
+`ledger_statuses.web_model_delivery_status` untyped.
 
 ## 0.4.68 alignment
 

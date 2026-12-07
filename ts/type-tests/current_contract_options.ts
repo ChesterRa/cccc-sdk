@@ -27,7 +27,11 @@ const clearedReport: ActorInfo = {
     waiting_for: null,
   },
 };
-void [retainedCursor, waitingQoder, historicalActor, reportingActor, clearedReport];
+const waitingWebModel: ActorInfo = { id: 'web-member', runtime: 'web_model', web_model_delivery_attention: 'blocked' };
+const clearWebModel: ActorInfo = { id: 'web-member', runtime: 'web_model', web_model_delivery_attention: null };
+// @ts-expect-error Delivery attention is one of the documented states.
+const unknownAttention: ActorInfo = { id: 'web-member', web_model_delivery_attention: 'stalled' };
+void [retainedCursor, waitingQoder, historicalActor, reportingActor, clearedReport, waitingWebModel, clearWebModel, unknownAttention];
 
 const capabilityUpdate: CapabilityUpdateOptions = {
   capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'previewed-recipe',

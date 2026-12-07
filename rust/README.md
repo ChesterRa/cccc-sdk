@@ -4,8 +4,13 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.68. The daemon can report
-`antigravity_login_required` when an Antigravity ACP member needs to sign in.
+This version targets CCCC 0.4.69. Use generic `call` with `host_status`
+to read the daemon host snapshot. DeepSeek and Web Model members report
+working states from CCCC's turn records, and Copilot, Kimi Code, Kiro, Droid
+and Grok Build members can report sign-in pauses.
+
+In 0.4.68, the daemon can report `antigravity_login_required` when an
+Antigravity ACP member needs to sign in.
 
 In 0.4.67, use generic `call` for answers with existing Group attachments,
 paired device session switches, and reading device recovery status.
@@ -54,7 +59,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.68"
+cccc-sdk = "0.4.69"
 ```
 
 ## Quick start

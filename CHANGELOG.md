@@ -3,6 +3,41 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [0.4.69]
+
+Targets CCCC 0.4.69 and updates the daemon IPC mirror.
+
+- The new `host_status` operation returns an instance-wide, read-only
+  snapshot of the operating system visible to the daemon, each reading when
+  available: memory, swap, disk space for the file system holding
+  `CCCC_HOME`, the Linux cgroup limit with the least estimated headroom, CPU
+  busy percent and load averages. Call it through generic `call` with empty
+  args. Readers of the same daemon data directory can share a recent snapshot
+  for up to two seconds; `sampled_at` gives its time. It carries no Group or
+  member identity.
+- Running DeepSeek members report their working state from the turn the
+  owning process records, with reasons such as `headless_turn_active`,
+  `headless_turn_idle` and `headless_turn_failed`; a failure can carry
+  diagnostic text instead. Running ChatGPT Dots, ChatGPT Web Model and Grok
+  Web Model members whose effective runner is headless report CCCC's turn for
+  them (`dots_event_turn`, `web_model_turn`, and the `*_interrupted` and
+  `*_state_unavailable` reasons). A working state is an observation at read
+  time and does not reserve the member.
+- Credential pauses also cover Copilot, Kimi Code, Kiro, Droid and Grok Build:
+  `copilot_login_required`, `kimi_login_required`, `kiro_login_required`,
+  `droid_login_required` and `grok_login_required`.
+- ChatGPT Web Model rows carry `web_model_delivery_attention` (`ambiguous`,
+  `blocked`, `failed` or null). `ledger_statuses` can project a message's
+  `web_model_delivery_status`, including `submission_evidence` and
+  `recovery_closed`.
+- On Linux, terminal and managed CLI processes that CCCC launches, including
+  native ACP sessions, get a `PATH` that starts with a CCCC-owned directory
+  holding only a `cccc` link. Browser Web Model members, attached external
+  sessions and processes already running are not affected. If CCCC cannot
+  prepare that entry or compose the child's `PATH`, the launch fails with an
+  error naming `CCCC_HOME/daemon/path-entry`.
+- NotebookLM quiz and flashcard generation accept `options.language`.
+
 ## [0.4.68]
 
 Targets CCCC 0.4.68 and updates the daemon IPC and Context Ops mirrors.

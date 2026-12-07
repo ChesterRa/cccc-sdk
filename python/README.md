@@ -2,8 +2,13 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.68. The daemon can report
-`antigravity_login_required` when an Antigravity ACP member needs to sign in.
+This version targets CCCC 0.4.69. Use generic `call()` with `host_status`
+to read the daemon host snapshot. DeepSeek and Web Model members report
+working states from CCCC's turn records, and Copilot, Kimi Code, Kiro, Droid
+and Grok Build members can report sign-in pauses.
+
+In 0.4.68, the daemon can report `antigravity_login_required` when an
+Antigravity ACP member needs to sign in.
 
 In 0.4.67, use generic `call()` for answering with existing Group
 attachments, switching a member to a paired device session, and reading
@@ -456,7 +461,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.68. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.69. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

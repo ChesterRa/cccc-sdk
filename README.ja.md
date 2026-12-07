@@ -1,5 +1,7 @@
 # CCCC SDK — CCCC 公式クライアント SDK
 
+0.4.69 は daemon IPC の規約を CCCC 0.4.69 に合わせます。daemon ホストのスナップショットは汎用 IPC の `host_status` 呼び出しで読み取れます。DeepSeek と Web Model のメンバーは CCCC のターン記録から作業状態を報告し、サインイン待ちの一時停止を報告するランタイムも増えました。
+
 0.4.68 は daemon IPC とコンテキスト操作の仕様を CCCC 0.4.68 に合わせます。Antigravity ACP メンバーにサインインが必要な場合、daemon は `antigravity_login_required` を返すことがあります。
 
 0.4.67 は daemon IPC の規約を CCCC 0.4.67 に合わせます。添付ファイル付きの回答、ペアリング済みデバイス上のセッションへの切り替え、復旧状態の取得には汎用 IPC 呼び出しを使います。
@@ -108,7 +110,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.68"
+cccc-sdk = "0.4.69"
 ```
 
 Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検出し、
@@ -120,7 +122,7 @@ Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検�
 ## バージョニングと互換性
 
 SDK リリースは daemon のバージョン文字列ではなく contract に追従します：
-- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.68** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
+- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.69** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
 - 実行時互換性は `assert_compatible(...)` で必要な capability/op を指定して確認します。
 
 互換性は “契約/能力” で保証し、バージョン文字列の厳密一致には依存しません：
