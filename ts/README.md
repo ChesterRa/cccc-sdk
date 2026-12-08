@@ -2,7 +2,10 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
-This version targets CCCC 0.4.69. Use generic `call()` with `host_status`
+This version targets CCCC 0.4.70. ChatGPT browser delivery uses plain text.
+The SDK no longer includes the former GPT Pro delivery-preference helpers.
+
+Use generic `call()` with `host_status`
 to read the daemon host snapshot. DeepSeek and Web Model members report
 working states from CCCC's turn records, and Copilot, Kimi Code, Kiro, Droid
 and Grok Build members can report sign-in pauses.
@@ -268,18 +271,7 @@ const snapshot = await client.terminalSnapshot({
   limitBytes: 512_000,
 });
 
-// Read or change the durable delivery mode for a Web Model actor.
-const preference = await client.webModelDeliveryPreferencesGet({
-  groupId,
-  actorId: 'web-model',
-});
-await client.webModelDeliveryPreferencesUpdate({
-  groupId,
-  actorId: 'web-model',
-  mode: 'image_compat',
-});
-
-// Inspect a committed legacy turn without moving the actor cursor.
+// Inspect an already handed-off ChatGPT browser turn without moving the actor cursor.
 const recovered = await client.webModelRuntimeRecoverTurn({
   groupId,
   actorId: 'web-model',
@@ -469,7 +461,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.69. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.70. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

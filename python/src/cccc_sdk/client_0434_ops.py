@@ -28,40 +28,6 @@ class CCCC0434OpsMixin:
             ),
         )
 
-    def web_model_delivery_preferences_get(
-        self,
-        *,
-        group_id: str,
-        actor_id: str,
-    ) -> Dict[str, Any]:
-        """Read delivery preferences for a ChatGPT browser Actor."""
-        return self.call(
-            "web_model_delivery_preferences_get",
-            {"group_id": str(group_id), "actor_id": str(actor_id)},
-        )
-
-    def web_model_delivery_preferences_update(
-        self,
-        *,
-        group_id: str,
-        actor_id: str,
-        mode: str,
-        by: str = "user",
-    ) -> Dict[str, Any]:
-        """Update delivery preferences for a ChatGPT browser Actor."""
-        normalized_mode = str(mode).strip()
-        if normalized_mode not in {"standard", "image_compat"}:
-            raise ValueError("mode must be 'standard' or 'image_compat'")
-        return self.call(
-            "web_model_delivery_preferences_update",
-            {
-                "group_id": str(group_id),
-                "actor_id": str(actor_id),
-                "mode": normalized_mode,
-                "by": str(by),
-            },
-        )
-
     def web_model_runtime_recover_turn(
         self,
         *,

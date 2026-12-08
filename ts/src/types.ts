@@ -821,21 +821,9 @@ export interface TerminalSnapshotOptions {
   by?: string;
 }
 
-export type WebModelDeliveryMode = 'standard' | 'image_compat';
-
-export interface WebModelDeliveryPreferencesGetOptions {
+export interface WebModelRuntimeRecoverTurnOptions {
   groupId: string;
   actorId: string;
-}
-
-export interface WebModelDeliveryPreferencesUpdateOptions
-  extends WebModelDeliveryPreferencesGetOptions {
-  mode: WebModelDeliveryMode;
-  by?: 'user';
-}
-
-export interface WebModelRuntimeRecoverTurnOptions
-  extends WebModelDeliveryPreferencesGetOptions {
   eventIds: string[];
 }
 
@@ -1799,16 +1787,6 @@ export interface TerminalSnapshotResult {
   end_cursor: number;
 }
 
-export interface WebModelDeliveryPreferencesResult {
-  group_id: string;
-  actor_id: string;
-  preference: {
-    mode: WebModelDeliveryMode;
-    updated_at: string;
-    updated_by: string;
-  };
-}
-
 export interface WebModelRuntimeRecoverTurnResult {
   status: 'recovered';
   turn: {
@@ -1822,9 +1800,7 @@ export interface WebModelRuntimeRecoverTurnResult {
     coalesced_text: string;
     system_prompt: string;
     delivery: {
-      mode: 'recovery_no_cursor_mutation';
-      cursor_committed: true;
-      web_model_mode: WebModelDeliveryMode;
+      mode: 'recovery_no_delivery_mutation';
     };
   };
 }

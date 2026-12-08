@@ -22,7 +22,7 @@ describe('cccc 0.4.34 JSON op alignment', () => {
     assert.equal('blueprintGenerate' in client, false);
   });
 
-  it('maps terminal snapshot and Web Model delivery operations', async () => {
+  it('maps terminal snapshot and Web Model recovery operations', async () => {
     const calls: CallCapture[] = [];
     const client = await makeClient(calls);
 
@@ -30,12 +30,6 @@ describe('cccc 0.4.34 JSON op alignment', () => {
       groupId: 'g_1',
       actorId: 'web-1',
       limitBytes: 4096,
-    });
-    await client.webModelDeliveryPreferencesGet({ groupId: 'g_1', actorId: 'web-1' });
-    await client.webModelDeliveryPreferencesUpdate({
-      groupId: 'g_1',
-      actorId: 'web-1',
-      mode: 'image_compat',
     });
     await client.webModelRuntimeRecoverTurn({
       groupId: 'g_1',
@@ -45,13 +39,10 @@ describe('cccc 0.4.34 JSON op alignment', () => {
 
     assert.deepEqual(calls.map(({ op }) => op), [
       'terminal_snapshot',
-      'web_model_delivery_preferences_get',
-      'web_model_delivery_preferences_update',
       'web_model_runtime_recover_turn',
     ]);
     assert.equal(calls[0]?.args?.['limit_bytes'], 4096);
-    assert.equal(calls[2]?.args?.['mode'], 'image_compat');
-    assert.deepEqual(calls[3]?.args?.['event_ids'], ['e_1', 'e_2']);
+    assert.deepEqual(calls[1]?.args?.['event_ids'], ['e_1', 'e_2']);
   });
 
   it('rejects an empty Web Model recovery set before transport', async () => {

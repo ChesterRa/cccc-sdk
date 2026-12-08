@@ -4,7 +4,10 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.69. Use generic `call` with `host_status`
+This version targets CCCC 0.4.70. ChatGPT browser delivery uses plain text.
+The SDK no longer includes the former GPT Pro delivery-preference helpers.
+
+Use generic `call` with `host_status`
 to read the daemon host snapshot. DeepSeek and Web Model members report
 working states from CCCC's turn records, and Copilot, Kimi Code, Kiro, Droid
 and Grok Build members can report sign-in pauses.
@@ -59,7 +62,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.69"
+cccc-sdk = "0.4.70"
 ```
 
 ## Quick start
@@ -121,7 +124,7 @@ let matches = client.call("ledger_search", args)?;
 Common helpers include `ping`, `groups`, `group_show`, `send`, `reply`,
 `inbox_peek`, `inbox_read`, `message_history`, `message_deliver`, `reply_request_cancel`,
 `context_get`, `context_get_with_detail`, `context_sync`, cursor-based terminal
-reads, and Web Model delivery-preference/recovery operations. Use `call`
+reads, and read-only ChatGPT browser turn recovery. Use `call`
 for every other non-streaming operation:
 
 ```rust

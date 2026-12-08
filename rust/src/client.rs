@@ -13,8 +13,7 @@ use crate::{
     GroupActivityResult, InboxSummaryResult, MessageHistoryMode, MessageHistoryOptions,
     MessageMode, PingResult, ReplyMessageMode, Result, TerminalHistoryOptions,
     TerminalHistoryResult, TerminalResizeResult, TerminalSinceOptions, TerminalSinceResult,
-    TerminalSnapshotOptions, TerminalSnapshotResult, WebModelDeliveryMode,
-    WebModelDeliveryPreferencesResult, WebModelRuntimeRecoverTurnResult,
+    TerminalSnapshotOptions, TerminalSnapshotResult, WebModelRuntimeRecoverTurnResult,
 };
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
@@ -682,37 +681,6 @@ impl CCCCClient {
         }
     }
 
-    /// Read delivery preferences for a ChatGPT browser Actor.
-    pub fn web_model_delivery_preferences_get(
-        &self,
-        group_id: &str,
-        actor_id: &str,
-    ) -> Result<WebModelDeliveryPreferencesResult> {
-        self.call_typed(
-            "web_model_delivery_preferences_get",
-            object([("group_id", json!(group_id)), ("actor_id", json!(actor_id))]),
-        )
-    }
-
-    /// Update delivery preferences for a ChatGPT browser Actor.
-    pub fn web_model_delivery_preferences_update(
-        &self,
-        group_id: &str,
-        actor_id: &str,
-        mode: WebModelDeliveryMode,
-        by: &str,
-    ) -> Result<WebModelDeliveryPreferencesResult> {
-        self.call_typed(
-            "web_model_delivery_preferences_update",
-            object([
-                ("group_id", json!(group_id)),
-                ("actor_id", json!(actor_id)),
-                ("mode", json!(mode)),
-                ("by", json!(by)),
-            ]),
-        )
-    }
-
     /// Recover a ChatGPT browser turn. Grok uses its own event path.
     pub fn web_model_runtime_recover_turn(
         &self,
@@ -837,8 +805,6 @@ fn operation_probe_is_safe(operation: &str) -> bool {
             | "terminal_since"
             | "terminal_snapshot"
             | "term_resize"
-            | "web_model_delivery_preferences_get"
-            | "web_model_delivery_preferences_update"
             | "web_model_runtime_recover_turn"
             | "assistant_voice_document_library"
             | "assistant_voice_document_library_update"
@@ -1619,12 +1585,9 @@ mod tests {
 
     #[test]
     fn maps_current_terminal_and_web_model_operations() {
-        let preference = "{\"v\":1,\"ok\":true,\"result\":{\"group_id\":\"g_1\",\"actor_id\":\"web-1\",\"preference\":{\"mode\":\"image_compat\",\"updated_at\":\"now\",\"updated_by\":\"user\"}}}\n";
         let (endpoint, server) = server_sequence(vec![
             "{\"v\":1,\"ok\":true,\"result\":{\"data\":\"screen\",\"start_cursor\":1,\"end_cursor\":7}}\n",
-            preference,
-            preference,
-            "{\"v\":1,\"ok\":true,\"result\":{\"status\":\"recovered\",\"turn\":{\"turn_id\":\"turn-1\",\"group_id\":\"g_1\",\"actor_id\":\"web-1\",\"event_ids\":[\"e_1\"],\"latest_event_id\":\"e_1\",\"latest_ts\":\"now\",\"messages\":[],\"coalesced_text\":\"hello\",\"system_prompt\":\"system\",\"delivery\":{\"mode\":\"recovery_no_cursor_mutation\",\"cursor_committed\":true,\"web_model_mode\":\"image_compat\"}}}}\n",
+            "{\"v\":1,\"ok\":true,\"result\":{\"status\":\"recovered\",\"turn\":{\"turn_id\":\"turn-1\",\"group_id\":\"g_1\",\"actor_id\":\"web-1\",\"event_ids\":[\"e_1\"],\"latest_event_id\":\"e_1\",\"latest_ts\":\"now\",\"messages\":[],\"coalesced_text\":\"hello\",\"system_prompt\":\"system\",\"delivery\":{\"mode\":\"recovery_no_delivery_mutation\"}}}}\n",
         ]);
         let client = CCCCClient::new(endpoint);
 
@@ -1639,25 +1602,14 @@ mod tests {
             )
             .expect("terminal snapshot");
         assert_eq!(snapshot.end_cursor, 7);
-        let preference = client
-            .web_model_delivery_preferences_get("g_1", "web-1")
-            .expect("preference get");
-        assert_eq!(
-            preference.preference.mode,
-            WebModelDeliveryMode::ImageCompat
-        );
-        client
-            .web_model_delivery_preferences_update(
-                "g_1",
-                "web-1",
-                WebModelDeliveryMode::ImageCompat,
-                "user",
-            )
-            .expect("preference update");
         let recovered = client
             .web_model_runtime_recover_turn("g_1", "web-1", &["e_1".into()])
             .expect("recover turn");
         assert_eq!(recovered.status, "recovered");
+        assert_eq!(
+            recovered.turn.delivery.mode,
+            "recovery_no_delivery_mutation"
+        );
 
         let requests: Vec<Value> = server
             .join()
@@ -1670,16 +1622,10 @@ mod tests {
                 .iter()
                 .map(|request| request["op"].as_str().expect("op"))
                 .collect::<Vec<_>>(),
-            vec![
-                "terminal_snapshot",
-                "web_model_delivery_preferences_get",
-                "web_model_delivery_preferences_update",
-                "web_model_runtime_recover_turn",
-            ]
+            vec!["terminal_snapshot", "web_model_runtime_recover_turn"]
         );
         assert_eq!(requests[0]["args"]["limit_bytes"], 4096);
-        assert_eq!(requests[2]["args"]["mode"], "image_compat");
-        assert_eq!(requests[3]["args"]["event_ids"], json!(["e_1"]));
+        assert_eq!(requests[1]["args"]["event_ids"], json!(["e_1"]));
     }
 
     #[test]

@@ -1,4 +1,6 @@
-import type { ActorInfo, CCCCClient, CapabilityUpdateOptions } from '../src/index.js';
+import type {
+  ActorInfo, CCCCClient, CapabilityUpdateOptions, WebModelRuntimeRecoverTurnResult,
+} from '../src/index.js';
 
 declare const client: CCCCClient;
 
@@ -32,6 +34,14 @@ const clearWebModel: ActorInfo = { id: 'web-member', runtime: 'web_model', web_m
 // @ts-expect-error Delivery attention is one of the documented states.
 const unknownAttention: ActorInfo = { id: 'web-member', web_model_delivery_attention: 'stalled' };
 void [retainedCursor, waitingQoder, historicalActor, reportingActor, clearedReport, waitingWebModel, clearWebModel, unknownAttention];
+
+const browserRecovery: WebModelRuntimeRecoverTurnResult['turn']['delivery'] = {
+  mode: 'recovery_no_delivery_mutation',
+};
+void client.webModelRuntimeRecoverTurn({ groupId: 'g_1', actorId: 'web-member', eventIds: ['e_1'] });
+void browserRecovery;
+// @ts-expect-error The experimental browser delivery preference was retired.
+void client.webModelDeliveryPreferencesGet({ groupId: 'g_1', actorId: 'web-member' });
 
 const capabilityUpdate: CapabilityUpdateOptions = {
   capabilityId: 'mcp:fixture', expectedRecipeFingerprint: 'previewed-recipe',

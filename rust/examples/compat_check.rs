@@ -18,8 +18,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "send_files",
             "terminal_history",
             "term_resize",
-            "web_model_delivery_preferences_get",
-            "web_model_delivery_preferences_update",
             "web_model_runtime_recover_turn",
             "assistant_voice_document_library",
             "assistant_voice_document_library_update",

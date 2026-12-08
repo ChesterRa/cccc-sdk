@@ -2550,9 +2550,10 @@ Result:
 }
 ```
 
-The Group projection omits `im` and the former `im_bridge` section. Operations
-that return the same Group projection after a write also omit both sections.
-Use `im_config` for the IM configuration view.
+The Group projection omits `im`, the former `im_bridge` section and internal
+Web Model browser targets. Operations that return the Group after a write use
+the same projection. Use `im_config` for editable IM settings and the Web
+Model browser session operations for browser diagnostics.
 
 `effective_scope` is a caller-scoped read projection, not persisted Group or
 Actor state. It uses the authoritative `by` after port identity binding
@@ -4999,7 +5000,7 @@ Notes:
 - Actor records also expose an opaque `generation` UUID for delayed remote recipient binding. Add assigns a fresh value, including when a supplied record came from an earlier Actor; update cannot overwrite it. Restart and ordinary edits preserve it. Existing records without this field use their original `created_at` identity (`legacy:<created_at>`) until they are recreated; browser ownership, pairing and tool routing MUST use that same identity and pairing MUST NOT assign a new generation after the browser opens. This does not replace the ledger-based inbox boundary above.
 - Multiple ChatGPT (`web_model`) and Grok Bot (`grok_web_model`) Actors MAY coexist, including linked Profiles and Group imports/resets. Runtime configuration does not grant connector authority. Conversation bindings MUST identify the exact Group, Actor and generation; copied/imported Actors MUST be unpaired.
 - `chatgpt_dots` is a headless event-driven Runtime sharing the `chatgpt_web` connector. One Dot binding per connector MAY authorize exactly one Group/Actor/generation. Profiles, copies and imports carry Runtime configuration, never that binding or cloud-task authority. It MUST NOT use browser message delivery or browser receipt verification. Its host conversation is paired explicitly during native task setup.
-- A new actor generation MUST NOT inherit Web Model delivery preferences or persisted runner/turn status left by an earlier generation with the same actor id.
+- A new actor generation MUST use only the persisted runner/turn status that belongs to that generation.
 - For a ChatGPT browser Actor, successful add MUST establish the current generation's missing browser target as canonical empty state. A legacy actor-scoped browser shadow MUST NOT populate the new generation merely because it uses the same actor id.
 - Adding an enabled actor to an `active` or `idle` group MAY start it immediately and transition the group's runtime to running. Adding one to a `paused` or `stopped` group MUST only persist the actor and MUST NOT change the group lifecycle state.
 - When immediate startup is attempted, startup capability baselines follow the same rules as `actor_start` below.
@@ -5107,7 +5108,7 @@ Notes:
 - A foreman MAY remove a peer but MUST NOT remove itself; a peer MAY remove itself. User and system removal remain allowed. In CCCC, the first visible Actor is the Foreman, so removing it promotes the next visible Actor, if any. The daemon records `group.foreman_change` with `{from: actor_id, to: successor_id | null}` after committing a removal that changes the role. The actor list remains the authority for current role selection.
 - Planned and active tasks clear `assignee` and/or `handoff_to` when the corresponding field names the removed Actor, preserving their status, content and references to other Actors. Finished and archived task references remain historical. The removed Actor's existing `agent_state` is cleared through `agent_state.clear` (both `hot` and `warm`), so its working context does not carry into a later registration with the same ID. The cleanup is recorded as `context.sync`; failure of this post-commit cleanup is logged without undoing the Actor removal.
 - After `actor.remove` is committed, the daemon cancels this Group's open local reply requests from the removed Actor ID as specified in CCCS §6.3. Each `chat.reply_request.cancelled` is written by `system` with `source_event_id`, `reason: "requester_removed"` and `actor_id`. The result reports the number of recorded cancellations and the number of cleanup failures. Failure to read the requests counts as one cleanup failure. The daemon logs failures and continues processing other requests after a failed write. Cleanup failure does not undo the committed removal.
-- Removing an actor ends that actor id's current generation. Actor-generation-scoped browser target, bootstrap, delivery receipt, delivery preference, and persisted runner/turn state MUST be retired before the operation reports success. A shared provider login profile MAY remain.
+- Removing an actor ends that actor id's current generation. Actor-generation-scoped browser target, bootstrap, delivery receipt, and persisted runner/turn state MUST be retired before the operation reports success. A shared provider login profile MAY remain.
 - Every Web Model binding and pending pairing belonging to the removed Actor generation MUST be retired before success. Shared connector credentials and other Actors remain intact. Re-adding the same Actor ID MUST NOT restore an earlier generation’s authority.
 
 Result:
@@ -5231,6 +5232,8 @@ Notes:
   where a bare `codex` command is looked up on its launch `PATH`, as before.
   The beside lookup is only for commands CCCC launches. On macOS and Windows,
   CCCC places the selected `cccc`'s directory first in the child's `PATH`.
+  For a native terminal member on Windows, a configured `Path` or other
+  spelling of `PATH` supplies the effective path that follows that directory.
 - Saving Runtime configuration does not itself replace a running session. `actor_start` remains idempotent while a registered session is running. An unrelated failed native resume receipt MUST NOT turn Start into Restart or alter a healthy managed or native surface. Resume retry MUST match the resolved Runtime and receipt transport, and apply only when stopped or explicitly restarting; a registered Claude workspace-trust recovery is the explicit pending-start exception. A surviving attached terminal MUST NOT make a disconnected managed registration count as running; Start MUST retry its cleanup and report any failure before launching a replacement. Stop/restart MUST retire registered ownership by Group/Actor identity independently of the saved Runtime; restart MUST NOT start a second backend after a reported cleanup failure. Lifecycle status MUST follow registered sessions until explicit restart applies the saved configuration.
 - Message delivery and its transport record MUST also follow the registered running surface. Saving ACP mode on a live native PTY MUST preserve native delivery until explicit restart or the next start; a live managed session continues managed delivery after saving native mode. A registered Claude workspace-trust prompt MUST remain pending recovery rather than becoming a native task-input surface, including after a saved Runtime edit.
 - A running surface keeps the Runtime and submit settings it launched with until a launch replaces it; saved values apply from that launch. A delivery records its outcome on the transport that claimed it, even if the owner changes first. When the claiming PTY is gone and the saved configuration pulls, work it never wrote returns as `unsubmitted` on that transport for the next pull, and work it may have written is recorded `ambiguous`.
@@ -6427,6 +6430,23 @@ array query parameter. Existing single-sender `by` queries retain their semantic
 With `with_obligation_status`, `ledger_search`, `ledger_tail` and
 `ledger_window` decorate each event with the fields `ledger_statuses` reports
 for it, prefixed with `_` (`_obligation_status`, `_user_request`, and others).
+
+`ledger_search`, `ledger_tail`, `ledger_window`, `ledger_statuses`,
+`user_reply_requests`, `message_pins_list` and `message_pins_set` accept
+`restrict_browser_delivery_details` (boolean, default `false`). With this flag,
+browser delivery events and status projections preserve state and correlation
+fields while returning only recognized submission evidence codes. Browser
+runtime receipts omit the diagnostic `reason` and their status rows omit
+`delivery_reason`. The Web derives this flag from the current reader and
+listener mode, overriding any client-supplied value. Group visitors and all
+exhibit readers use the restricted projection. For non-browser receipts whose
+`delivery_reason` survives the restriction, the daemon sets
+`browser_delivery_details_restricted: true` on that status row. On restricted
+reads, the Web consumes this marker, omits unverified reason text from older
+daemons, and applies the same event and status projection. The flag changes
+only returned details. Event IDs, user content, delivery state and the ledger
+remain intact.
+
 For a `request_reply` message that gives the user an obligation,
 `ledger_statuses` adds:
 
@@ -9779,6 +9799,19 @@ MUST return that job instead of creating another source. 0.4.36 has no
 background ingest retry worker: retry after a terminal failure is an explicit
 `group_space_jobs action=retry` operation.
 
+A local file is read from one attached project directory: the active scope,
+else the first attached one. When the caller omits `idempotency_key`, the
+derived key also identifies that directory, so the same path in another
+directory is a separate ingest. The job records the directory as
+`scope_digest`, a SHA-256 of its path, rather than the path. A local-file
+request that omits the key also returns a job saved without `scope_digest`
+while it is `running` or `retrying`, because that upload may already be in the
+notebook; no other job from before directories were recorded is reused. Without
+an attached directory, such a request returns only that kind of job and
+otherwise fails with `scope_required`. An explicit `idempotency_key` matches
+reusable jobs on the same notebook binding by the rule above, whatever the
+directory.
+
 Args:
 ```ts
 {
@@ -9987,7 +10020,12 @@ jobs). It MUST reject an uncertain `running` job. Before a retry performs any
 provider mutation, the job's saved `remote_space_id` MUST equal the lane's
 current binding; otherwise it fails with `binding_changed` and leaves the job
 unchanged. This prevents an old job from writing into a notebook the Group has
-since left.
+since left. A local-file job is read again only from the attached directory
+whose path matches its `scope_digest`, and is confined to it as on first ingest.
+If no attached directory matches, or the job has no `scope_digest`, retry fails
+with `scope_changed` (details carry `job_id`) and leaves the job unchanged; the
+caller starts a new ingest from the current directory, with a new
+`idempotency_key` if it passes one.
 
 Args:
 ```ts
@@ -10251,49 +10289,8 @@ Streaming mode:
 
 ### 8.19 Web Model Browser Surface (Optional)
 
-#### `web_model_delivery_preferences_get`
-
-Read the durable browser-delivery preference for one Web Model actor.
-
-Args:
-```ts
-{ group_id: string; actor_id: string }
-```
-
-Result:
-```ts
-{
-  group_id: string
-  actor_id: string
-  preference: {
-    mode: "standard" | "image_compat"
-    updated_at: string
-    updated_by: string
-  }
-}
-```
-
-Missing or invalid stored state MUST resolve to `standard` without mutating the
-group. The preference is scoped to `(group_id, actor_id)` and MUST survive
-browser-target changes and daemon restarts.
-
-#### `web_model_delivery_preferences_update`
-
-Update the durable browser-delivery preference for one Web Model actor.
-
-Args:
-```ts
-{
-  group_id: string
-  actor_id: string
-  mode: "standard" | "image_compat"
-  by: "user"
-}
-```
-
-Result has the same shape as `web_model_delivery_preferences_get`. The operation is user-only and MUST reject other modes. A runtime turn snapshots the effective mode in `turn.delivery.web_model_mode`; a preference change therefore applies to the next accepted delivery, not a delivery already in flight.
-
-`image_compat` is an experimental ChatGPT transport workaround. The browser adapter MUST attach exactly one CCCC-owned blank PNG before invoking Send and MUST NOT use the OS clipboard. An attachment failure before a submit action MUST settle the delivery attempt as `failed`; it MUST NOT affect the Mail cursor. The mode does not select or change the ChatGPT model.
+ChatGPT browser delivery uses one plain-text submission path for Instant
+conversations. The user selects Instant in ChatGPT.
 
 #### `runtime_wait_next_turn`
 
@@ -10339,7 +10336,6 @@ Result is one of:
       mode: "runtime_delivery"
       transport: "web_model_pull" | "web_model_browser"
       max_events: number
-      web_model_mode: "standard" | "image_compat"
     }
   }
 }
@@ -10482,7 +10478,6 @@ Result:
     system_prompt: string
     delivery: {
       mode: "recovery_no_delivery_mutation"
-      web_model_mode: "standard" | "image_compat"
     }
   }
 }

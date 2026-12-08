@@ -3,6 +3,20 @@
 The Python, npm and Rust packages share the supported CCCC release number.
 Equal versions do not imply identical helper coverage; all three use IPC v1.
 
+## [Unreleased]
+
+## [0.4.70]
+
+Targets CCCC 0.4.70 and updates the daemon IPC mirror.
+
+- CCCC 0.4.70 retires the experimental GPT Pro browser delivery mode. The
+  SDKs remove the delivery-preference helpers and their types. Calls to the
+  two retired operations return `unknown_op` on the newer daemon. Stop
+  reading `turn.delivery.web_model_mode` from delivery and recovery results.
+- The TypeScript and Rust ChatGPT browser recovery results now match the
+  daemon, with `delivery.mode` set to `recovery_no_delivery_mutation`. The
+  retained recovery operation only describes a previously handed-off turn.
+
 ## [0.4.69]
 
 Targets CCCC 0.4.69 and updates the daemon IPC mirror.

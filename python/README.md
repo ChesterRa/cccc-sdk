@@ -2,7 +2,10 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.69. Use generic `call()` with `host_status`
+This version targets CCCC 0.4.70. ChatGPT browser delivery uses plain text.
+The SDK no longer includes the former GPT Pro delivery-preference helpers.
+
+Use generic `call()` with `host_status`
 to read the daemon host snapshot. DeepSeek and Web Model members report
 working states from CCCC's turn records, and Copilot, Kimi Code, Kiro, Droid
 and Grok Build members can report sign-in pauses.
@@ -286,18 +289,7 @@ snapshot = c.terminal_snapshot(
     limit_bytes=512_000,
 )
 
-# Read or change the durable delivery mode for a Web Model actor.
-preference = c.web_model_delivery_preferences_get(
-    group_id="g_xxx",
-    actor_id="web-model",
-)
-c.web_model_delivery_preferences_update(
-    group_id="g_xxx",
-    actor_id="web-model",
-    mode="image_compat",
-)
-
-# Inspect a committed legacy turn without moving the actor cursor.
+# Inspect an already handed-off ChatGPT browser turn without moving the actor cursor.
 recovered = c.web_model_runtime_recover_turn(
     group_id="g_xxx",
     actor_id="web-model",
@@ -461,7 +453,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.69. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.70. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

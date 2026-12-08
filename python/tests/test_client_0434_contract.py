@@ -23,7 +23,7 @@ class TestClient0434Contract(unittest.TestCase):
     def test_removed_panorama_blueprint_is_not_a_typed_api(self) -> None:
         self.assertFalse(hasattr(self._client(), "blueprint_generate"))
 
-    def test_new_terminal_and_web_model_ops_match_the_daemon_contract(self) -> None:
+    def test_terminal_snapshot_and_web_model_recovery_match_the_daemon_contract(self) -> None:
         captured: list[dict] = []
 
         def fake_call_daemon(*, endpoint, request, timeout_s):  # type: ignore[no-untyped-def]
@@ -38,12 +38,6 @@ class TestClient0434Contract(unittest.TestCase):
                 by="user",
                 limit_bytes=4096,
             )
-            client.web_model_delivery_preferences_get(group_id="g_1", actor_id="web-1")
-            client.web_model_delivery_preferences_update(
-                group_id="g_1",
-                actor_id="web-1",
-                mode="image_compat",
-            )
             client.web_model_runtime_recover_turn(
                 group_id="g_1",
                 actor_id="web-1",
@@ -54,23 +48,14 @@ class TestClient0434Contract(unittest.TestCase):
             [request["op"] for request in captured],
             [
                 "terminal_snapshot",
-                "web_model_delivery_preferences_get",
-                "web_model_delivery_preferences_update",
                 "web_model_runtime_recover_turn",
             ],
         )
         self.assertEqual(captured[0]["args"]["limit_bytes"], 4096)
-        self.assertEqual(captured[2]["args"]["mode"], "image_compat")
-        self.assertEqual(captured[3]["args"]["event_ids"], ["e_1", "e_2"])
+        self.assertEqual(captured[1]["args"]["event_ids"], ["e_1", "e_2"])
 
-    def test_new_web_model_options_are_validated_before_transport(self) -> None:
+    def test_web_model_recovery_options_are_validated_before_transport(self) -> None:
         client = self._client()
-        with self.assertRaisesRegex(ValueError, "mode"):
-            client.web_model_delivery_preferences_update(
-                group_id="g_1",
-                actor_id="web-1",
-                mode="clipboard",
-            )
         with self.assertRaisesRegex(ValueError, "event_ids"):
             client.web_model_runtime_recover_turn(
                 group_id="g_1",

@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.69**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.70**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,19 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.70 alignment
+
+ChatGPT browser delivery uses plain text. The daemon returns `unknown_op`
+for `web_model_delivery_preferences_get` and
+`web_model_delivery_preferences_update`. All three SDKs remove their
+wrappers for those operations and any corresponding preference types.
+`runtime_wait_next_turn` and `web_model_runtime_recover_turn` omit
+`turn.delivery.web_model_mode`.
+
+The recovery operation still rebuilds a previously handed-off turn without
+changing delivery state. TypeScript and Rust type its `delivery.mode` as
+`recovery_no_delivery_mutation`.
 
 ## 0.4.69 alignment
 

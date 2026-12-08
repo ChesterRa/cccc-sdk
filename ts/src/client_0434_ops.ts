@@ -5,23 +5,12 @@ import {
 import type {
   TerminalSnapshotOptions,
   TerminalSnapshotResult,
-  WebModelDeliveryPreferencesGetOptions,
-  WebModelDeliveryPreferencesResult,
-  WebModelDeliveryPreferencesUpdateOptions,
   WebModelRuntimeRecoverTurnOptions,
   WebModelRuntimeRecoverTurnResult,
 } from './types.js';
 
 export interface CCCC0434Ops {
   terminalSnapshot(options: TerminalSnapshotOptions): Promise<TerminalSnapshotResult>;
-  /** ChatGPT browser Actors only. */
-  webModelDeliveryPreferencesGet(
-    options: WebModelDeliveryPreferencesGetOptions,
-  ): Promise<WebModelDeliveryPreferencesResult>;
-  /** ChatGPT browser Actors only. */
-  webModelDeliveryPreferencesUpdate(
-    options: WebModelDeliveryPreferencesUpdateOptions,
-  ): Promise<WebModelDeliveryPreferencesResult>;
   /** Recover a ChatGPT browser turn; Grok uses its own event path. */
   webModelRuntimeRecoverTurn(
     options: WebModelRuntimeRecoverTurnOptions,
@@ -37,24 +26,6 @@ const ops: CCCC0434Ops & ThisType<CCCC0430Client> = {
       limit_bytes: options.limitBytes,
     }));
     return result as unknown as TerminalSnapshotResult;
-  },
-
-  async webModelDeliveryPreferencesGet(options) {
-    const result = await this.call('web_model_delivery_preferences_get', {
-      group_id: options.groupId,
-      actor_id: options.actorId,
-    });
-    return result as unknown as WebModelDeliveryPreferencesResult;
-  },
-
-  async webModelDeliveryPreferencesUpdate(options) {
-    const result = await this.call('web_model_delivery_preferences_update', {
-      group_id: options.groupId,
-      actor_id: options.actorId,
-      mode: options.mode,
-      by: options.by ?? 'user',
-    });
-    return result as unknown as WebModelDeliveryPreferencesResult;
   },
 
   async webModelRuntimeRecoverTurn(options) {

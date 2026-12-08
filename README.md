@@ -1,5 +1,8 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+Version 0.4.70 targets CCCC 0.4.70. ChatGPT browser delivery uses plain text,
+and the SDKs remove the former GPT Pro delivery-preference helpers and types.
+
 0.4.69 aligns the daemon IPC contract with CCCC 0.4.69. Read the daemon host
 snapshot with a generic `host_status` call. DeepSeek and Web Model members
 report working states from CCCC's turn records, and more runtimes report
@@ -140,7 +143,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.69"
+cccc-sdk = "0.4.70"
 ```
 
 ```rust
@@ -164,7 +167,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.69**. `spec/core.json` records
+  release number. This version targets **0.4.70**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

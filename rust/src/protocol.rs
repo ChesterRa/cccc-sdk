@@ -239,32 +239,9 @@ pub struct TerminalResizeResult {
     pub rows: u32,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WebModelDeliveryMode {
-    Standard,
-    ImageCompat,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-pub struct WebModelDeliveryPreference {
-    pub mode: WebModelDeliveryMode,
-    pub updated_at: String,
-    pub updated_by: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-pub struct WebModelDeliveryPreferencesResult {
-    pub group_id: String,
-    pub actor_id: String,
-    pub preference: WebModelDeliveryPreference,
-}
-
 #[derive(Clone, Debug, Deserialize)]
 pub struct WebModelRecoveredTurnDelivery {
     pub mode: String,
-    pub cursor_committed: bool,
-    pub web_model_mode: WebModelDeliveryMode,
 }
 
 #[derive(Clone, Debug, Deserialize)]

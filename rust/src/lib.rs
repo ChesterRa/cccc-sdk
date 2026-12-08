@@ -20,8 +20,7 @@ pub use protocol::{
     GroupActivityResult, InboxSummaryActor, InboxSummaryResult, MessageHistoryMode,
     MessageHistoryOptions, MessageMode, PingResult, ReplyMessageMode, TerminalHistoryOptions,
     TerminalHistoryResult, TerminalResizeResult, TerminalSinceHistory, TerminalSinceOptions,
-    TerminalSinceResult, TerminalSnapshotOptions, TerminalSnapshotResult, WebModelDeliveryMode,
-    WebModelDeliveryPreference, WebModelDeliveryPreferencesResult, WebModelRecoveredTurn,
+    TerminalSinceResult, TerminalSnapshotOptions, TerminalSnapshotResult, WebModelRecoveredTurn,
     WebModelRecoveredTurnDelivery, WebModelRuntimeRecoverTurnResult,
 };
 pub use voice::{VoiceDocumentFolder, VoiceDocumentLibrary, VoiceDocumentLibraryAction};
