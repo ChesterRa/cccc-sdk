@@ -552,6 +552,7 @@ export class CCCCClient {
       title: options.title,
       model_label: options.modelLabel,
       runtime: options.runtime,
+      runtime_mode: options.runtimeMode,
       command: options.command,
       env: options.env,
       env_private: options.envPrivate,
@@ -694,7 +695,9 @@ export class CCCCClient {
    * Create/update one actor profile.
    */
   async actorProfileUpsert(options: ActorProfileUpsertOptions): Promise<Record<string, unknown>> {
-    const profile: Record<string, unknown> = { ...options.profile };
+    const { runtimeMode, ...fields } = options.profile;
+    const profile: Record<string, unknown> = { ...fields };
+    if (runtimeMode != null) profile['runtime_mode'] = runtimeMode;
     if ('capabilityDefaults' in profile) {
       const rawDefaults = profile['capabilityDefaults'];
       delete profile['capabilityDefaults'];

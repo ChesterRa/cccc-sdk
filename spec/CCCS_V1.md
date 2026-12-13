@@ -134,6 +134,14 @@ When a send request omits recipients or supplies an empty list, the daemon MUST 
 **Actor IDs**
 - Example: `"peer-1"`, `"claude-1"`
 
+For replies within one instance, a concrete Actor ID from the parent
+event's `by` or `data.to` identifies a member of that Group. An ID in
+`data.dst_to` on the outgoing source record identifies a member of the
+destination Group. If the ID is absent, the daemon MUST
+NOT resolve it as another Actor's display name. This applies whether
+the caller repeats the ID or the daemon supplies it by default.
+The caller may explicitly choose a different recipient by ID.
+
 **Selectors (MUST start with `@`)**
 - `@all`: all visible collaboration actors in the group
 - `@peers`: all visible peer actors
@@ -235,6 +243,7 @@ data: {
   to?: string[]                                // recipient tokens (see §5)
   reply_to?: string | null                     // replied-to event_id
   quote_text?: string | null                   // display hint
+  origin?: "voice_relay"                       // host-authored attribution
 
   // Cross-group provenance (relay/forward)
   src_group_id?: string | null
@@ -274,6 +283,14 @@ data: {
 - `insight` shares the message's recipients and retention boundary. It is not a private reasoning channel and SHOULD contain only a concise, shareable judgment summary rather than hidden chain-of-thought or secrets.
 - A profile MAY require non-empty `insight` for selected Agent-to-Agent sends, but the core `chat.message` contract MUST remain valid without it for human clients, automation, legacy events, and other profiles.
 - `message_mode="send"` requests prompt delivery through the recipient runtime.
+- `origin="voice_relay"` attests that the Voice host relayed a verified, complete
+  user speech transcript to the member selected for a realtime call. The ledger
+  `text` contains that transcript. Actor delivery prepends a source note telling
+  the recipient how to interpret it. The message uses `by="user"` and ordinary
+  `send` routing, including ordinary reply behavior. The host MUST set this field
+  only after verifying the call, Group and concrete recipient. Ordinary message
+  writers MUST NOT set it. Consumers MUST treat it as attribution only. A spoken
+  correction that qualifies for handoff is a new message to the current target.
 - `message_mode="request_reply"` requests the same prompt delivery and creates
   a reply obligation for each explicitly addressed concrete recipient.
 - `message_mode="mail"` persists the message in the recipient Inbox without

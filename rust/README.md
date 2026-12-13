@@ -4,8 +4,15 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.70. ChatGPT browser delivery uses plain text.
-The SDK no longer includes the former GPT Pro delivery-preference helpers.
+This version targets CCCC 0.4.71. Grok Build members use a terminal by
+default. For background delivery, use the generic `actor_add` call with
+`"runtime": "grok"` and `"runtime_mode": "acp"`. For linked members,
+include the mode on every Profile update to keep ACP mode.
+
+A reply to a departed member's ID can fail with `invalid_recipient`.
+Choose a current recipient by ID before trying again. A message with
+`data.origin` set to `voice_relay` carries a transcript from a voice call.
+Only the voice host can supply this field.
 
 Use generic `call` with `host_status`
 to read the daemon host snapshot. DeepSeek and Web Model members report
@@ -62,7 +69,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.70"
+cccc-sdk = "0.4.71"
 ```
 
 ## Quick start

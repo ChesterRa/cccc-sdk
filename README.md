@@ -1,7 +1,11 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
-Version 0.4.70 targets CCCC 0.4.70. ChatGPT browser delivery uses plain text,
-and the SDKs remove the former GPT Pro delivery-preference helpers and types.
+Version 0.4.71 targets CCCC 0.4.71. Grok Build members now use a
+terminal by default. To run a member in the background, pass
+`runtime_mode="acp"` to Python's `actor_add`, `runtimeMode: 'acp'` to
+TypeScript's `actorAdd`, or `"runtime_mode": "acp"` to Rust's
+`actor_add` IPC call. If a reply returns `invalid_recipient` after a
+member leaves, choose a current member by ID.
 
 0.4.69 aligns the daemon IPC contract with CCCC 0.4.69. Read the daemon host
 snapshot with a generic `host_status` call. DeepSeek and Web Model members
@@ -143,7 +147,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.70"
+cccc-sdk = "0.4.71"
 ```
 
 ```rust
@@ -167,7 +171,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.70**. `spec/core.json` records
+  release number. This version targets **0.4.71**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

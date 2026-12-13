@@ -139,6 +139,8 @@ export type ReplyAnswer = ReplyAnswerV1 | ReplyAnswerV2;
 /** Data payload for `chat.message` events */
 export interface ChatMessageEventData {
   text: string;
+  /** Host attribution for a verified voice transcript. Not a send option. */
+  readonly origin?: 'voice_relay';
   insight?: string | null;
   format?: string;
   /** Absent only on immutable messages written before the current contract. */
@@ -424,8 +426,10 @@ export interface TaskListOptions {
 /** Built-in actor kind flag. */
 export type ActorInternalKind = 'voice_secretary';
 
-/** Source of runtime activity state for an actor. */
-export type ActorRuntimeStateSource = 'terminal' | 'app_server';
+/** Older daemons use app_server for a managed session. */
+export type ActorRuntimeStateSource = 'terminal' | 'managed_session' | 'external_session' | 'app_server';
+
+export type ActorRuntimeMode = 'default' | 'acp';
 
 /** Known agent runtimes. Allow string for forward compatibility. */
 export type AgentRuntime =
@@ -483,6 +487,8 @@ export interface ActorAddOptions {
   /** Operator-maintained label. Daemons before 0.4.46 silently ignore it. */
   modelLabel?: string;
   runtime?: AgentRuntime;
+  /** Omit to use the daemon's default for the selected runtime. */
+  runtimeMode?: ActorRuntimeMode;
   command?: string[];
   env?: Record<string, string>;
   envPrivate?: Record<string, string>;
@@ -950,6 +956,7 @@ export interface ActorProfile {
   id?: string;
   name: string;
   runtime: string;
+  runtime_mode?: ActorRuntimeMode;
   runner: 'pty' | 'headless';
   command?: string[] | string;
   submit?: 'enter' | 'newline' | 'none';
@@ -963,13 +970,20 @@ export interface ActorProfile {
 
 /** Actor profile usage record */
 export interface ActorProfileUsage {
+  consumer?: 'voice_secretary' | 'chet';
   group_id: string;
+  group_title?: string;
   actor_id: string;
+  actor_title?: string;
 }
 
 /** Actor profile upsert options */
 export interface ActorProfileUpsertOptions {
-  profile: ActorProfile;
+  profile: Omit<ActorProfile, 'runner' | 'runtime_mode'> & {
+    runtimeMode?: ActorRuntimeMode;
+    /** The daemon derives the runner from the runtime and mode. */
+    runner?: ActorProfile['runner'];
+  };
   by?: string;
   expectedRevision?: number;
 }
@@ -1655,6 +1669,13 @@ export interface ActorInfo {
   pid?: number | null;
   runner?: string;
   runtime?: string;
+  /** Saved configuration. The default mode can be omitted. */
+  runtime_mode?: ActorRuntimeMode;
+  /** An owner kept across an upgrade can still be running the previous mode. */
+  effective_runtime_mode?: ActorRuntimeMode;
+  effective_runtime?: string;
+  runner_effective?: string;
+  runtime_state_source?: ActorRuntimeStateSource;
   /** Set when the effective launch configuration or a retained session uses a retired runtime. */
   runtime_retired?: true;
   runtime_confirmation_paused?: boolean;
@@ -1731,6 +1752,7 @@ export interface PingResult {
   ipc_v: number;
   capabilities: Record<string, unknown>;
   compatibility?: string;
+  retained_group_terminals?: Array<{ group_id: string; generation: string; owner_id: string }>;
   [key: string]: unknown;
 }
 

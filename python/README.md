@@ -2,8 +2,15 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.70. ChatGPT browser delivery uses plain text.
-The SDK no longer includes the former GPT Pro delivery-preference helpers.
+This version targets CCCC 0.4.71. Grok Build members use a terminal by
+default. For background delivery, pass `runtime="grok", runtime_mode="acp"`
+to `actor_add`. For a linked member, set `runtime_mode` on the Profile.
+Include it on every Profile update to keep ACP mode.
+
+A reply to a departed member's ID can fail with `invalid_recipient`.
+Choose a current recipient by ID before trying again. A message with
+`data.origin` set to `voice_relay` carries a transcript from a voice call.
+Only the voice host can supply this field.
 
 Use generic `call()` with `host_status`
 to read the daemon host snapshot. DeepSeek and Web Model members report
@@ -453,7 +460,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.70. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.71. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

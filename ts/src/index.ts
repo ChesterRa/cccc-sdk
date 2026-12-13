@@ -99,6 +99,7 @@ export type {
   ActorEnvPrivateUpdateOptions,
   ActorInternalKind,
   ActorRuntimeStateSource,
+  ActorRuntimeMode,
   AgentRuntime,
   VoiceDocumentLibraryResult,
   VoiceDocumentLibraryUpdateOptions,

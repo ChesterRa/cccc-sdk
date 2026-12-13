@@ -448,6 +448,17 @@ class TestClientContractParity(unittest.TestCase):
             ],
         )
 
+    def test_actor_add_only_sends_an_explicit_runtime_mode(self) -> None:
+        client = self._client()
+        with patch.object(client, "call", return_value={}) as call:
+            args = {"group_id": "g_1", "runtime": "grok", "by": "user"}
+            client.actor_add(group_id="g_1", runtime="grok")
+            call.assert_called_once_with("actor_add", args)
+            for mode in ("default", "acp"):
+                call.reset_mock()
+                client.actor_add(group_id="g_1", runtime="grok", runtime_mode=mode)
+                call.assert_called_once_with("actor_add", {**args, "runtime_mode": mode})
+
     def test_actor_add_supports_profile_id(self) -> None:
         captured: list[dict] = []
 

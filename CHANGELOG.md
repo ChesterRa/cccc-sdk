@@ -5,6 +5,21 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+## [0.4.71]
+
+Targets CCCC 0.4.71. Updates the CCCS and daemon IPC mirrors.
+
+- Python `actor_add` and TypeScript `actorAdd` can request an explicit
+  runtime mode. Grok Build now defaults to a terminal. Select `acp` for
+  background delivery. TypeScript Profile writes accept `runtimeMode`
+  and no longer require a derived runner.
+- TypeScript distinguishes configured and running modes, types the
+  `voice_relay` message origin, and describes Chet Profile usage and
+  retained Group terminals.
+- The daemon rejects replies that reuse a departed member's ID instead of
+  delivering them to another member with that display name. Handle
+  `invalid_recipient` by choosing a current member explicitly.
+
 ## [0.4.70]
 
 Targets CCCC 0.4.70 and updates the daemon IPC mirror.

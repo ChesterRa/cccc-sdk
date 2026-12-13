@@ -120,6 +120,31 @@ describe('client contract parity', () => {
     assert.deepEqual(calls[0]?.args?.['patch'], {});
   });
 
+  it('actorAdd sends only explicitly selected runtime modes', async () => {
+    const calls: CallCapture[] = [];
+    const client = await makeClient(calls);
+    const input = { groupId: 'g_1', runtime: 'grok' };
+    await client.actorAdd(input);
+    await client.actorAdd({ ...input, runtimeMode: 'default' });
+    await client.actorAdd({ ...input, runtimeMode: 'acp' });
+    const args = { group_id: 'g_1', by: 'user', runtime: 'grok' };
+    assert.deepEqual(calls, [
+      { op: 'actor_add', args },
+      { op: 'actor_add', args: { ...args, runtime_mode: 'default' } },
+      { op: 'actor_add', args: { ...args, runtime_mode: 'acp' } },
+    ]);
+  });
+
+  it('actorProfileUpsert sends the mode without deriving a runner or changing the input', async () => {
+    const calls: CallCapture[] = [];
+    const client = await makeClient(calls);
+    const profile = Object.freeze({ name: 'Background', runtime: 'grok', runtimeMode: 'acp' } as const);
+    await client.actorProfileUpsert({ profile });
+    assert.deepEqual(calls, [{ op: 'actor_profile_upsert', args: {
+      profile: { name: 'Background', runtime: 'grok', runtime_mode: 'acp' }, by: 'user',
+    } }]);
+  });
+
   it('actorProfileUpsert maps expectedRevision to expected_revision', async () => {
     const calls: CallCapture[] = [];
     const client = await makeClient(calls);
@@ -128,7 +153,7 @@ describe('client contract parity', () => {
       profile: {
         name: 'Codex',
         runtime: 'codex',
-          },
+      },
       expectedRevision: 4,
     });
 
@@ -145,7 +170,7 @@ describe('client contract parity', () => {
       profile: {
         name: 'Codex',
         runtime: 'codex',
-            capabilityDefaults: {
+        capabilityDefaults: {
           autoloadCapabilities: ['pack:space'],
           defaultScope: 'actor',
           sessionTtlSeconds: 600,
@@ -158,7 +183,7 @@ describe('client contract parity', () => {
     assert.deepEqual(calls[0]?.args?.['profile'], {
       name: 'Codex',
       runtime: 'codex',
-        capability_defaults: {
+      capability_defaults: {
         autoload_capabilities: ['pack:space'],
         default_scope: 'actor',
         session_ttl_seconds: 600,

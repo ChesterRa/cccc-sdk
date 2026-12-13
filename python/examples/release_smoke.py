@@ -129,6 +129,25 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
         raise AssertionError('permanently deleted document restored')
 
     # Persist runtime configuration only; the paused Group starts no provider/browser.
+    terminal = c.actor_add(group_id=g, actor_id='writer', runtime='grok')['actor']
+    assert terminal['runner'] == 'pty' and terminal['runtime_state_source'] == 'terminal'
+    background = c.actor_add(group_id=g, actor_id='reviewer', title='writer',
+                             runtime='grok', runtime_mode='acp')['actor']
+    assert background['runner'] == 'headless' and background['runtime_state_source'] == 'managed_session'
+    assert background['runtime_mode'] == 'acp'
+
+    # A reply must not follow a departed sender's ID to a different member's title.
+    original = c.send(group_id=g, by='writer', to=['user'], message_mode='send', text='Draft')['event']
+    c.actor_remove(group_id=g, actor_id='writer')
+    try:
+        c.reply(group_id=g, reply_to=original['id'], text='Do not redirect')
+    except DaemonAPIError as error:
+        assert error.code == 'invalid_recipient', error.code
+    else:
+        raise AssertionError('reply to a departed sender was accepted')
+    redirected = c.reply(group_id=g, reply_to=original['id'], text='Please review', message_mode='mail', to=['reviewer'])
+    assert redirected['event']['data']['to'] == ['reviewer']
+
     for actor_id, runtime in [('chat1', 'web_model'), ('chat2', 'web_model'), ('bot', 'grok_web_model')]:
         actor = c.actor_add(group_id=g, actor_id=actor_id, runtime=runtime)['actor']
         assert actor['runtime'] == runtime and actor['runner'] == 'headless'

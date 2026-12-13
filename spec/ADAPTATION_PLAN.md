@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.70**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.71**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,40 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.71 alignment
+
+Grok Build defaults to a terminal. Select background ACP explicitly with
+Python `actor_add(runtime_mode="acp", ...)`, TypeScript `actorAdd` with
+`runtimeMode: 'acp'`, or Rust `call` with `actor_add` and `runtime_mode`.
+A linked Profile owns the mode. TypeScript maps the Profile input
+`runtimeMode` to `runtime_mode`. Pass `runtime_mode` directly in raw
+Profile and Actor update payloads. The daemon validates the mode and
+derives the runner. When saving an existing ACP Profile, include the mode
+again. Omitting it resets the Profile to the default mode. The default
+mode may be absent from an Actor record.
+A retained session can keep its old mode until restarted. Where present,
+use `effective_runtime_mode` and `runner_effective` to describe it.
+Profile usage can identify Chet with `consumer: "chet"` and empty Group
+and Actor IDs. Deleting a Profile Chet uses fails with
+`profile_in_use_by_chet` even if forced detachment was requested.
+
+Replies that reuse a missing member ID from the parent message fail with
+`invalid_recipient`, including cross-Group replies on the same instance.
+Choose a current ID explicitly. New sends can still use unique display
+names. The optional `chat.message` field `data.origin: "voice_relay"` is
+host-provided attribution only. Clients cannot set it when sending.
+
+On Linux, the preserving shutdown can also retain Group terminals. Raw
+`ping` may include `retained_group_terminals`. Version 2 of the final stop
+receipt adds Group terminal arrays. Chet is absent from member arrays.
+An attended update may report `chet_unconfirmed` in its refusal list.
+Do not retry a preserving shutdown as a plain shutdown.
+
+Group shell control belongs to the instance administrator. The SDKs do
+not acquire an invitation, open a duplex terminal, or add a shell control
+probe. Voice relay recording and Chet session ownership stay with the
+host. The Web call and Chet endpoints are outside daemon IPC.
 
 ## 0.4.70 alignment
 

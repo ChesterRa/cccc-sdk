@@ -1,8 +1,26 @@
 import type {
-  ActorInfo, CCCCClient, CapabilityUpdateOptions, WebModelRuntimeRecoverTurnResult,
+  ActorInfo, ActorProfileUsage, ActorRuntimeMode, CCCCClient, ChatMessageEventData,
+  CapabilityUpdateOptions, PingResult, WebModelRuntimeRecoverTurnResult,
 } from '../src/index.js';
 
 declare const client: CCCCClient;
+
+const background: ActorRuntimeMode = 'acp';
+void client.actorAdd({ groupId: 'g_1', runtime: 'grok', runtimeMode: background });
+void client.actorProfileUpsert({ profile: { name: 'Grok', runtime: 'grok', runtimeMode: 'default' } });
+// @ts-expect-error A runner name is not a runtime mode.
+void client.actorAdd({ groupId: 'g_1', runtime: 'grok', runtimeMode: 'pty' });
+const retainedGrok: ActorInfo = {
+  id: 'review', runtime: 'grok', runtime_mode: 'default', runner: 'pty',
+  effective_runtime: 'grok', effective_runtime_mode: 'acp', runner_effective: 'headless',
+  runtime_state_source: 'managed_session',
+};
+const linkedChet: ActorProfileUsage = { consumer: 'chet', group_id: '', actor_id: '' };
+const transcript: ChatMessageEventData = { text: 'Please review', origin: 'voice_relay' };
+// @ts-expect-error Only the voice host supplies this attribution.
+void client.send({ groupId: 'g_1', mode: 'send', text: transcript.text, origin: 'voice_relay' });
+declare const ping: PingResult;
+const keptTerminal: string | undefined = ping.retained_group_terminals?.[0]?.generation;
 
 const retainedCursor: ActorInfo = { id: 'old-member', runtime: 'cursor', runtime_retired: true, running: true };
 const waitingQoder: ActorInfo = {

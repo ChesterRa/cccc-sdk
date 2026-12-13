@@ -140,6 +140,35 @@ try {
   await assert.rejects(fs.access(path.join(project, documentPath)), { code: 'ENOENT' });
   assert.deepEqual((await client.assistantVoiceDocumentLibrary({ groupId })).documents, []);
   await assert.rejects(client.assistantVoiceDocumentLibraryUpdate({ groupId, action: 'restore', documentPath }));
+  // Store both Grok configurations in the paused Group without launching a provider.
+  const { actor: terminal } = await client.actorAdd({ groupId, actorId: 'writer', runtime: 'grok' });
+  assert.equal(terminal.runner, 'pty');
+  assert.equal(terminal.runtime_state_source, 'terminal');
+  const { actor: background } = await client.actorAdd({
+    groupId, actorId: 'reviewer', title: 'writer', runtime: 'grok', runtimeMode: 'acp',
+  });
+  assert.equal(background.runner, 'headless');
+  assert.equal(background.runtime_state_source, 'managed_session');
+  assert.equal(background.runtime_mode, 'acp');
+  const { profile } = await client.actorProfileUpsert({
+    profile: { name: 'Background', runtime: 'grok', runtimeMode: 'acp' },
+  });
+  assert.equal(profile.runtime_mode, 'acp');
+  assert.equal(profile.runner, 'headless');
+  const { profile: updated } = await client.actorProfileUpsert({
+    profile: { id: profile.id, name: 'Terminal', runtime: 'grok' },
+    expectedRevision: profile.revision,
+  });
+  assert.equal(updated.id, profile.id);
+  assert.equal(updated.runtime_mode, 'default');
+  assert.equal(updated.runner, 'pty');
+
+  const { event: original } = await client.send({ groupId, by: 'writer', to: ['user'], mode: 'send', text: 'Draft' });
+  await client.actorRemove(groupId, 'writer');
+  const reply = { groupId, replyTo: original.id, mode: 'mail', text: 'Please review' };
+  await assert.rejects(client.reply(reply), error => error.code === 'invalid_recipient');
+  assert.deepEqual((await client.reply({ ...reply, to: ['reviewer'] })).event.data.to, ['reviewer']);
+
   for (const [actorId, runtime] of [['chat1', 'web_model'], ['chat2', 'web_model'], ['bot', 'grok_web_model']]) {
     const { actor } = await client.actorAdd({ groupId, actorId, runtime });
     assert.equal(actor.runtime, runtime);

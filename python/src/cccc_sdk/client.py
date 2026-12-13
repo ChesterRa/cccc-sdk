@@ -322,6 +322,7 @@ class CCCCClient(
         title: str = "",
         model_label: str = "",
         runtime: str = "",
+        runtime_mode: Optional[Literal["default", "acp"]] = None,
         command: Optional[List[str]] = None,
         env: Optional[Dict[str, str]] = None,
         env_private: Optional[Dict[str, str]] = None,
@@ -334,7 +335,10 @@ class CCCCClient(
         submit: str = "",
         by: str = "user",
     ) -> Dict[str, Any]:
-        """Add an Actor. Daemons before 0.4.46 silently ignore model_label."""
+        """Add an Actor. Omit runtime_mode to use the daemon's default.
+
+        Daemons before 0.4.46 silently ignore model_label.
+        """
         args: Dict[str, Any] = {"group_id": str(group_id), "by": str(by)}
         if actor_id:
             args["actor_id"] = str(actor_id)
@@ -344,6 +348,8 @@ class CCCCClient(
             args["model_label"] = str(model_label)
         if runtime:
             args["runtime"] = str(runtime)
+        if runtime_mode is not None:
+            args["runtime_mode"] = runtime_mode
         if command is not None:
             args["command"] = [str(x) for x in command]
         if env is not None:

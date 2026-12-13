@@ -217,6 +217,44 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .is_err());
 
     // Persist configuration only. No browser/provider starts in this paused Group.
+    let terminal = call(
+        "actor_add",
+        json!({"group_id":group_id,"actor_id":"writer","runtime":"grok"}),
+    )?;
+    assert_eq!(terminal["actor"]["runner"], "pty");
+    assert_eq!(terminal["actor"]["runtime_state_source"], "terminal");
+    let background = call(
+        "actor_add",
+        json!({"group_id":group_id,"actor_id":"reviewer","title":"writer",
+               "runtime":"grok","runtime_mode":"acp"}),
+    )?;
+    assert_eq!(background["actor"]["runner"], "headless");
+    assert_eq!(
+        background["actor"]["runtime_state_source"],
+        "managed_session"
+    );
+    assert_eq!(background["actor"]["runtime_mode"], "acp");
+
+    let original = call(
+        "send",
+        json!({"group_id":group_id,"by":"writer","to":["user"],"message_mode":"send","text":"Draft"}),
+    )?;
+    let parent = original["event"]["id"].as_str().expect("message ID");
+    call(
+        "actor_remove",
+        json!({"group_id":group_id,"actor_id":"writer"}),
+    )?;
+    assert!(matches!(
+        client.reply(group_id, parent, "Do not redirect", "user"),
+        Err(cccc_sdk::Error::Daemon(error)) if error.code == "invalid_recipient"
+    ));
+    let redirected = call(
+        "reply",
+        json!({"group_id":group_id,"by":"user","to":["reviewer"],"reply_to":parent,
+               "text":"Please review","message_mode":"mail"}),
+    )?;
+    assert_eq!(redirected["event"]["data"]["to"], json!(["reviewer"]));
+
     for (id, runtime) in [
         ("chat1", "web_model"),
         ("chat2", "web_model"),
