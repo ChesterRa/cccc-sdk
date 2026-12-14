@@ -20,6 +20,17 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
     listed = next(row for row in c.actor_list(g)['actors'] if row['id'] == 'fixture')
     assert listed['runtime_session_replaced_at'] is None
     assert listed['runtime_session_replaced_reasons'] is None
+    note_target = {'group_id': g, 'by': 'user', 'target_actor_id': 'fixture'}
+    saved_note = '### Review\nKeep this note.'
+    c.call('actor_notes_set', {**note_target, 'content': saved_note})
+    try:
+        c.call('actor_notes_set', {**note_target, 'content': 'Draft\n## Other section'})
+    except DaemonAPIError as error:
+        assert error.code == 'invalid_args'
+    else:
+        raise AssertionError('new section accepted in a member note')
+    assert c.call('actor_notes_get', note_target)['content'] == saved_note
+    c.call('actor_notes_clear', note_target)
     try:
         c.call('send', {'group_id': g, 'by': 'user', 'to': ['fixture'],
                         'message_mode': 'mail', 'text': 'must not be sent',

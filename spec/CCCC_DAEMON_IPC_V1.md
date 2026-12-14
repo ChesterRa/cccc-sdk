@@ -2819,6 +2819,11 @@ MCP addenda are outside this operation and MAY be appended by the MCP adapter.
 only its own actor view and MUST NOT use this operation to read another actor's
 scoped note.
 
+Effective help and single-actor note reads, writes and clears use the exact,
+case-sensitive Actor ID. For example, `Writer` and `writer` can have separate
+instructions. A lookup MUST NOT substitute another member's block when the
+requested ID has no note.
+
 Args:
 ```ts
 { group_id: string; actor_id?: string; by?: string }
@@ -2874,6 +2879,10 @@ Create or replace one existing actor's scoped note in the canonical group help
 document. Only `user` or the foreman may mutate actor notes. The daemon MUST
 preserve common, role, other-actor, Voice Secretary, and unknown tagged blocks,
 write atomically, and MUST NOT create a Context or actor-record copy.
+If a line of `content` starts a new section (`##` at the start of a line
+followed by whitespace), the daemon MUST return `invalid_args` and leave the
+document unchanged. This rule also applies to lines inside code fences.
+Indented examples and level-three headings stay within the note.
 
 Args:
 ```ts
@@ -5346,6 +5355,14 @@ Notes:
 - `runtime_session_replaced` is present only on a successful `actor_start` or `actor_restart` during which CCCC recorded that the started session replaced a saved conversation (see `runtime_session_replaced_at` below). `at` and `reasons` match the Actor listing; `message` is the English text of that replacement's `system.notify`. A replacement recorded by an earlier start does not produce it, so a client can tell the user when it happens.
 - Antigravity, Auggie, Copilot, Devin, Grok Build, Kimi Code, Kiro, Hermes, Droid, Qoder CLI and Mistral Vibe `runtime_mode` defaults to `default` (native TUI; for Hermes, a native TUI viewing the member's managed Gateway session, with `runner=pty` and `runtime_state_source=managed_session`, described below); `acp` selects official pure headless ACP with derived `runner=headless` and `runtime_state_source=managed_session`. Other Runtime/mode combinations MUST be rejected. An update repeating the same Runtime with no runtime_mode MUST preserve the existing mode; changing Runtime without an explicit mode resets it to default. Mode is Profile-controlled and settings changes apply on explicit restart or next start; listing MUST report the actual running surface as `runner_effective` / `effective_runtime_mode` and project `runtime_state_source` from that registered authority rather than saved next-launch configuration. Without a registered managed surface or retained running PTY, listing MUST derive `runner_effective` from the configured Runtime and mode, including headless Pi and ACP Actors. Antigravity ACP MUST run the Profile's `agy` as `agy acp --process-per-session`, adding `--dangerously-skip-permissions` when the configured command has it. It MUST use agy's default sign-in and conversation store for the effective user home, preserve the launch environment's `HOME`, `USERPROFILE`, `XDG_*` and `GEMINI_HOME`, and supply the appropriate CCCC tool scope in the MCP descriptor of each new or loaded session. For CCCC's tools, the ACP session MUST use the `cccc` entry supplied by CCCC. In the verified agy 1.5.25, `--process-per-session` gives that entry precedence over a `cccc` entry from the user's or workspace's agy configuration. After both new and resumed sessions CCCC sets the ACP session mode to `default`, so unrestricted operation comes only from that flag. Auggie, Copilot, Devin, Kimi Code, Kiro, Hermes and Droid ACP use native CLI login/configuration; CCCC MUST NOT rewrite their global MCP configuration, except that it removes the `cccc` entry earlier CCCC versions saved in a Hermes profile (see `runtime_hermes_prepare`). Kiro V3 ACP MUST explicitly select `--auth-method cli` so its native CLI owns authentication; CCCC does not provide Kiro access tokens through client callbacks. Every ACP process/session MUST receive its own explicit CCCC Group/Actor (or global Analyst) identity. Each provider keeps its ACP receipt separate from any native TUI receipt, subject to the documented Grok receipt reuse. Copilot injects local MCP through process-scoped `--additional-mcp-config`; Auggie, Devin, Kimi Code, Kiro, Hermes and Droid use session MCP injection. New and resumed sessions MUST reapply explicitly configured model and permission policy. Failed load MUST NOT silently start a fresh session. Native ACP session IDs do not establish durable empty storage: CCCC MUST distinguish never-attempted empty sessions from attempted prompts. The attempt state MUST be durable before sending the first prompt, including an unconfirmed delivery. Never-attempted empty sessions MAY start fresh on restart; attempted sessions MUST load the same identity or expose an error requiring explicit New session/reset. A resume receipt applies only to a launch with the same workspace, command and launch environment; a launch whose environment differs only in `PATH`, as shown by complete launch-fingerprint splits of a format CCCC recognizes on both the receipt and the current launch, still applies, and the provider then starts as a new process with the new `PATH`. Global Voice persistence uses `materialized` for the same boundary; status polling cannot materialize a session.
 - Optional official ACP Actors have no native TUI. The daemon retains ordinary ledger delivery in FIFO order while a prompt is active, admits it on live same-session provider activity or the prompt response, and projects normalized progress/completion through the existing headless journal. Replay or foreign-session events MUST NOT admit work. Permission requests are interactive unless the effective command selects unrestricted policy; user controls MUST bind the exact session generation and pending request, and grant at most one operation. Cancel/stop MUST retire pending permissions. Provider end_turn means a completed protocol turn, not proof that the task succeeded. An ACP prompt whose admission cannot be confirmed MUST settle its existing runtime.delivery claim as ambiguous and leave the automatic retry lane, including after session or daemon replacement. This MUST NOT be reported as accepted or downgraded to a retryable failure during worker shutdown. A failed prompt submission before confirmed admission MUST also expose a bounded, private-value-redacted diagnostic in the existing Actor control execution record, including numeric JSON-RPC code when available. It MUST NOT fabricate provider admission or a completed turn, expose arbitrary provider error data, or report user cancellation as provider rejection. An admitted failed turn MUST project headless.turn.failed with its normalized provider error, so existing journal/SSE consumers can distinguish incomplete work.
+- A live ACP `tool_call` or `tool_call_update` with status `completed` or
+  `failed` retires a pending interactive permission only if its nonblank
+  `toolCallId` exactly and uniquely identifies that permission in the current
+  session and turn. Replays and conflicting prompt identities do not qualify.
+  The host MUST invalidate that request token and answer its original RPC
+  with `cancelled`. This closes the request without making a decision for the
+  user, cancelling the turn or clearing other approvals. The tool's own result
+  is independent of how an approval was closed.
 - With session resume enabled, an Antigravity ACP Actor MUST attempt to load the original provider session ID from a receipt written by `agy acp` (`agy-acp`) when the receipt format, workspace, command fingerprint and effective Gemini data directory still match. Switching from an earlier CCCC-specific data directory to agy's default store selects a new session. A successful load records `agy-acp` against that ID. A failed load, or a failure to reapply session options after it, preserves the receipt and reports the provider's failure.
 - For linked actors (`profile_id` set), `actor_start` and `actor_restart` first resolve profile runtime config and profile secrets.
 - For a directly launched terminal, a member in optional native ACP mode, or a
@@ -8491,8 +8508,22 @@ Notes:
   `task_list`, plus `<list>_total` when the list is longer) and `tasks_summary`, while
   `cccc_agent_state(action="get")` returns only `version` plus the selected
   `agent_state` (or `agent_states` when no actor is selected). `include_warm=false`
-  keeps only `id`, `hot`, and `updated_at`. Coordination attention lists only open
+  keeps only `id`, `hot`, and `updated_at`. Both this lookup and
+  `cccc_bootstrap.recovery.self_state` use the exact, case-sensitive Actor ID.
+  A missing state stays absent even if a differently cased ID has a state.
+  Coordination attention lists only open
   tasks, and `tasks_summary` counts every status, archived included.
+- The bounded `cccc_bootstrap.recovery.task_slice` is a preview. Among active
+  assignments it favors work without a recorded wait or open dependency, then
+  the member's current task and work in progress. Direct handoffs and other
+  assignments to that member precede general waiting items in attention.
+  Within each class, waits and unresolved dependencies come last. A direct
+  handoff with `waiting_on=actor` can call for the recipient's attention now
+  if its dependencies are complete. It still counts as blocked on the board.
+  Checklist previews show in-progress steps first, then other unfinished steps,
+  retaining completed steps only for a fully checked list. These choices do not
+  change ownership, order on the task board, or permission to proceed. Read a
+  task in full before replacing its checklist.
 
 #### `context_sync`
 
@@ -8859,6 +8890,18 @@ business task succeeded or that the provider process stopped.
 #### `headless_control_state` / `headless_control`
 
 Read returns `{ state: null | { generation, runtime, runtime_mode, runner, running, working, permissions } }` for the actual managed session. `working` reports whether a cancel had a target when read: a running turn or, for an ACP session, a prompt CCCC finished writing that has not ended, including before the provider reports the turn started. A prompt whose write has not completed does not count. `{ action:"cancel" }` acts on the turn current when the daemon handles it, which may have ended since the read. The Web port exposes GET/POST `/api/v1/groups/{group_id}/actors/{actor_id}/headless/control`. Read does not create a session. Write requires `by="user"`, exact `generation` and `{ action:"permission", request_id, allow:boolean }`, `{ action:"interaction", request_id, response }` or `{ action:"cancel" }`. Permission metadata contains the pending operation for user review, never private environment/configuration. For a still-running Cursor CLI session retained during an upgrade, pending `cursor/ask_question` and `cursor/create_plan` requests remain explicit user decisions. Metadata uses `kind=question` with `questions` or `kind=plan` with `overview` / `plan`; responses contain the documented Cursor `outcome` (answered/skipped/cancelled or accepted/rejected/cancelled). Answers MUST match all pending question IDs and allowed option IDs/cardinality. CCCC MUST bind pending interactions to the active session generation and turn, retire them on cancellation/completion/disconnect, and reject arbitrary RPC replies. Pi extension interactions use `kind=pi_confirm`, `pi_select`, `pi_input` or `pi_editor` with bounded provider title/message/options/placeholder/prefill. Confirmation uses the permission action with boolean `allow`; select/input/editor use the interaction action with `{value:string}` or `{cancelled:true}`. Unrecognized fields MUST NOT be forwarded to the provider. Select values MUST match an advertised option. These are explicit extension decisions, not a claim of native filesystem sandboxing. Voice structured controls use the same interaction action and validator. `request_id` MUST be an opaque CCCC-generated token unique to each pending interaction and bound to its exact turn; clients MUST echo it unchanged. Provider JSON-RPC ids remain private to the adapter and MUST NOT serve as these tokens, because providers may reuse them across turns. Stale tokens, generations and settled requests fail without modifying another session. Cancellation stops the current turn; ordinary queued Group messages remain owned by the ledger.
+
+For interactive ACP `session/request_permission` requests with multiple
+`allow_once` or multiple `reject_once` options, the `kind="permission"` entry
+includes `choices: string[]` in provider order. The title carries the question
+text when available. The list includes only named one-time options with IDs.
+The user answers through `action="interaction"` with
+`response: { choice_index: number }`, a zero-based index into that request's
+`choices`. The session owner MUST send the corresponding original `optionId`.
+It MUST reject a boolean, an out-of-range index or an ambiguous ID without
+answering or retiring the request. Neither Actor nor Chet controls can grant
+a persistent permission through this choice. Ordinary allow/deny requests and
+automatic policies retain their existing behavior.
 
 For Pi, `permissions` lists only interactions whose provider-supplied timeout
 has yet to elapse, together with interactions that have no timeout. Expired

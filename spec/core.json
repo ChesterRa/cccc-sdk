@@ -1,6 +1,6 @@
 {
-  "version": "0.4.71",
-  "revision": "15aedac8edd86f237002c9dbe53f7a411eb5d8a7",
+  "version": "0.4.72",
+  "revision": "02da7200f7d4a3aa121028cbf5827b0958df6781",
   "standards": [
     "CCCS_V1.md",
     "CCCC_DAEMON_IPC_V1.md",

@@ -4,8 +4,29 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.71. Grok Build members use a terminal by
-default. For background delivery, use the generic `actor_add` call with
+This version targets CCCC 0.4.72.
+
+For an ACP permission with `choices`, show the list in its original order.
+Read `state.permissions` and `state.generation` from `headless_control_state`
+when a session exists. After the user picks an option, use `call` with
+`headless_control`. Include `"by": "user"`, `group_id`, `actor_id`, the matching
+`request_id` and the exact `generation` from that state.
+For the second option, include these fields in the same argument object:
+
+```json
+{"action":"interaction","response":{"choice_index":1}}
+```
+
+The index starts at zero. A yes/no reply to this kind of question can
+return `io_error` and leave it pending. Read `headless_control_state` again
+before answering. A finished tool call may have closed the request.
+
+Use the exact member ID for `actor_notes_set`. A line starting with `##`
+followed by whitespace starts a new section and causes `invalid_args`.
+The old text stays intact. Use `###` for a heading within a note.
+
+Grok Build members use a terminal by default.
+For background delivery, use the generic `actor_add` call with
 `"runtime": "grok"` and `"runtime_mode": "acp"`. For linked members,
 include the mode on every Profile update to keep ACP mode.
 
@@ -69,7 +90,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.71"
+cccc-sdk = "0.4.72"
 ```
 
 ## Quick start

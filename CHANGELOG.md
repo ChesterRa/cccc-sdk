@@ -5,6 +5,17 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+## [0.4.72]
+
+Targets CCCC 0.4.72 and updates the daemon IPC mirror.
+
+- The package guides show how to answer an ACP request that lists choices
+  through the existing `call` method. A yes/no answer can leave the question
+  pending. Read `headless_control_state` again before choosing.
+- Use the exact member ID for instructions. The daemon rejects a new
+  section inside a structured note without overwriting the previous text.
+  Each language's release smoke test checks that the original note survives.
+
 ## [0.4.71]
 
 Targets CCCC 0.4.71. Updates the CCCS and daemon IPC mirrors.

@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.71**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.72**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,22 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.72 alignment
+
+The three clients use existing generic IPC calls. Read `headless_control_state`
+and display the current ACP request's `choices` in order. For an explicit
+selection, send `headless_control` with the matching request ID, generation,
+`action="interaction"` and zero-based `response.choice_index`. A boolean
+permission reply can return `io_error` with the question still pending. Check
+the current state before acting. A matching completed or failed tool call
+can also retire its own permission without a user answer.
+
+Use the exact Actor ID for scoped help and notes. A line beginning with
+`##` and whitespace in `actor_notes_set` returns `invalid_args` even inside
+a code fence. Use `###` for a heading within a note. The recovery preview's
+ordering and member-specific progress lookup are MCP behavior. The SDKs
+leave those projections to the host.
 
 ## 0.4.71 alignment
 

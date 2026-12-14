@@ -2,8 +2,29 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.71. Grok Build members use a terminal by
-default. For background delivery, pass `runtime="grok", runtime_mode="acp"`
+This version targets CCCC 0.4.72.
+
+For an ACP permission with `choices`, show the list in its original order.
+Read `state.permissions` and `state.generation` from `headless_control_state`
+when a session exists. After the user picks an option, use `call` with
+`headless_control`. Include `by="user"`, `group_id`, `actor_id`, the matching
+`request_id` and the exact `generation` from that state.
+For the second option, include these fields in the same argument object:
+
+```json
+{"action":"interaction","response":{"choice_index":1}}
+```
+
+The index starts at zero. A yes/no reply to this kind of question can
+return `io_error` and leave it pending. Read `headless_control_state` again
+before answering. A finished tool call may have closed the request.
+
+Use the exact member ID for `actor_notes_set`. A line starting with `##`
+followed by whitespace starts a new section and causes `invalid_args`.
+The old text stays intact. Use `###` for a heading within a note.
+
+Grok Build members use a terminal by default.
+For background delivery, pass `runtime="grok", runtime_mode="acp"`
 to `actor_add`. For a linked member, set `runtime_mode` on the Profile.
 Include it on every Profile update to keep ACP mode.
 
@@ -460,7 +481,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.71. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.72. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

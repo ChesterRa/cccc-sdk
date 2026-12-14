@@ -1,5 +1,11 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+Version 0.4.72 targets CCCC 0.4.72. When an ACP question includes
+`choices`, show them in order and send the user's zero-based
+`response.choice_index` with `action="interaction"` through
+`call("headless_control", ...)`. See each package guide for the request
+fields. Use the exact member ID and `###` for headings inside a member note.
+
 Version 0.4.71 targets CCCC 0.4.71. Grok Build members now use a
 terminal by default. To run a member in the background, pass
 `runtime_mode="acp"` to Python's `actor_add`, `runtimeMode: 'acp'` to
@@ -147,7 +153,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.71"
+cccc-sdk = "0.4.72"
 ```
 
 ```rust
@@ -171,7 +177,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.71**. `spec/core.json` records
+  release number. This version targets **0.4.72**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

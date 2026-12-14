@@ -34,6 +34,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         fixture.get("runtime_session_replaced_reasons"),
         Some(&Value::Null)
     );
+    let note_target = json!({"group_id":group_id,"by":"user","target_actor_id":"fixture"});
+    let set_note = |content: &str| {
+        let mut args = note_target.clone();
+        args["content"] = json!(content);
+        call("actor_notes_set", args)
+    };
+    let saved_note = "### Review\nKeep this note.";
+    set_note(saved_note)?;
+    assert!(matches!(
+        set_note("Draft\n## Other section"),
+        Err(cccc_sdk::Error::Daemon(error)) if error.code == "invalid_args"
+    ));
+    assert_eq!(
+        call("actor_notes_get", note_target.clone())?["content"],
+        saved_note
+    );
+    call("actor_notes_clear", note_target)?;
     match call(
         "send",
         json!({"group_id":group_id,"by":"user","to":["fixture"],

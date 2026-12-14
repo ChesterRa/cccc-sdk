@@ -34,6 +34,15 @@ try {
   const listed = (await client.actorList(groupId)).actors.find(row => row.id === 'fixture');
   assert.equal(listed.runtime_session_replaced_at, null);
   assert.equal(listed.runtime_session_replaced_reasons, null);
+  const noteTarget = { group_id: groupId, by: 'user', target_actor_id: 'fixture' };
+  const savedNote = '### Review\nKeep this note.';
+  await client.call('actor_notes_set', { ...noteTarget, content: savedNote });
+  await assert.rejects(
+    client.call('actor_notes_set', { ...noteTarget, content: 'Draft\n## Other section' }),
+    { code: 'invalid_args' },
+  );
+  assert.equal((await client.call('actor_notes_get', noteTarget)).content, savedNote);
+  await client.call('actor_notes_clear', noteTarget);
   await assert.rejects(client.call('send', {
     group_id: groupId, by: 'user', to: ['fixture'], message_mode: 'mail',
     text: 'must not be sent', scope_key: 'unsupported-sdk-argument',
