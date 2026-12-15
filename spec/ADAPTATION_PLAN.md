@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.72**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.74**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,30 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.74 alignment
+
+The SDKs use IPC v1 for the changes since 0.4.72. The generic `call` method
+supports these operations in all three languages.
+
+- To read a task with its direct parent, pass `task_id` and
+  `include_parent: true` to `task_list`. Check that the result includes
+  `parent` before treating a null value as a root task. Both records share
+  one snapshot. Each keeps its own revision for subsequent edits.
+- For a follow-up from the original sending Group, pass its source event ID
+  as `reply_to` to `send_cross_group`. Use the same destination and a new
+  `client_id` for the follow-up. If retrying that send, keep the same sender,
+  key and arguments. A missing delivered copy can cause
+  `reply_target_unavailable`. If a named recipient has been replaced, confirm
+  the current recipient before starting a new conversation.
+- On a new `tracked_send`, check `send_recipient_advisories` and
+  `send_advisory` when present. A replay omits them. The message can be
+  recorded even when a member cannot receive it. Check `runtime.delivery`
+  for the delivery outcome.
+
+The display hints in the MCP integration and the checks on
+`cccc_task(action="move")` belong to the member tools. SDK clients continue
+to use ordinary IPC reads and `context_sync` for task edits.
 
 ## 0.4.72 alignment
 

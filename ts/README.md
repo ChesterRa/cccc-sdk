@@ -2,7 +2,20 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
-This version targets CCCC 0.4.72.
+This version targets CCCC 0.4.74.
+
+To read a task and its direct parent together, use `call` with `task_list`,
+`group_id`, `task_id` and `include_parent` set to true. A root task returns
+`parent: null`. A missing `parent` field means the result does not say.
+
+To continue a thread you started in another local Group, use `call` with
+`send_cross_group`. Set `reply_to` to the source event ID in your Group.
+Use a new `client_id` for each message. If you retry, keep that same key,
+sender, destination and message.
+
+Check a new `tracked_send` result for `send_recipient_advisories` and
+`send_advisory`. The daemon omits them on replay. A recorded message
+can still be waiting for delivery.
 
 For an ACP permission with `choices`, show the list in its original order.
 Read `state.permissions` and `state.generation` from `headless_control_state`
@@ -491,7 +504,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.72. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.74. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

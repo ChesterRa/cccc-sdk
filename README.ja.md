@@ -1,5 +1,7 @@
 # CCCC SDK — CCCC 公式クライアント SDK
 
+0.4.74 は CCCC 0.4.74 向けです。既存の `call` でタスクとその親をまとめて取得したり、同じマシン上の別のグループに自分が送ったメッセージに続けて送信したりできます。`tracked_send` の初回送信で返された宛先の警告は、同じ送信を再試行しても再掲されません。配信結果は別途確認してください。
+
 0.4.72 は CCCC 0.4.72 向けです。ACP の質問に `choices` がある場合は元の順序で表示します。ユーザーが選択したら、`call("headless_control", ...)` に `action="interaction"` と 0 から始まる `response.choice_index` を渡します。必要な項目は各言語のパッケージガイドをご覧ください。メンバー ID の大文字と小文字は区別されます。メンバーへの指示内の見出しには `###` を使います。
 
 0.4.71 は CCCC 0.4.71 向けです。Grok Build のメンバーはデフォルトでターミナルを使います。バックグラウンドで動かすには、Python の `actor_add` に `runtime_mode="acp"`、TypeScript の `actorAdd` に `runtimeMode: 'acp'`、Rust の `actor_add` リクエストに `"runtime_mode": "acp"` を指定します。メンバーの退出後、返信時に `invalid_recipient` が返った場合は、現在のメンバーの ID を指定してください。
@@ -114,7 +116,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.72"
+cccc-sdk = "0.4.74"
 ```
 
 Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検出し、
@@ -126,7 +128,7 @@ Rust クライアントは `CCCC_HOME` の Unix Socket/TCP daemon を自動検�
 ## バージョニングと互換性
 
 SDK リリースは daemon のバージョン文字列ではなく contract に追従します：
-- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.72** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
+- Python・TypeScript/npm・Rust SDK は対応する CCCC 本体と同じバージョンを使います。この版は **0.4.74** 向けです。`spec/core.json` は契約検証に使う本体のリリース版を記録しています。
 - 実行時互換性は `assert_compatible(...)` で必要な capability/op を指定して確認します。
 
 互換性は “契約/能力” で保証し、バージョン文字列の厳密一致には依存しません：

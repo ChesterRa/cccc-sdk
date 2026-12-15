@@ -292,6 +292,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         json!({"group_id":group_id,"by":"user","ops":[{"op":"task.create","title":"SDK task search fixture"}]}),
     )?;
     let task_id = task["changes"][0]["task_id"].as_str().expect("task id");
+    let child = call(
+        "context_sync",
+        json!({"group_id":group_id,"by":"user","ops":[
+            {"op":"task.create","title":"Review the result","parent_id":task_id}
+        ]}),
+    )?;
+    let child_id = child["changes"][0]["task_id"].as_str().expect("child id");
+    let with_parent = |id: &str| {
+        call(
+            "task_list",
+            json!({"group_id":group_id,"by":"user","task_id":id,"include_parent":true}),
+        )
+    };
+    let pair = with_parent(child_id)?;
+    assert_eq!(pair["task"]["id"], child_id);
+    assert_eq!(pair["parent"]["id"], task_id);
+    assert_eq!(with_parent(task_id)?.get("parent"), Some(&Value::Null));
     let badge = json!({"text":"RS","color":"teal"});
     let updated = client.actor_avatar_update(
         group_id,

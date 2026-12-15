@@ -98,6 +98,15 @@ try {
     groupId, by: 'user', ops: [{ op: 'task.create', title: 'SDK task search fixture' }],
   });
   const taskId = task.changes[0].task_id;
+  const child = await client.contextSync({
+    groupId, by: 'user', ops: [{ op: 'task.create', title: 'Review the result', parent_id: taskId }],
+  });
+  const childId = child.changes[0].task_id;
+  const query = { group_id: groupId, by: 'user', include_parent: true };
+  const pair = await client.call('task_list', { ...query, task_id: childId });
+  assert.equal(pair.task.id, childId);
+  assert.equal(pair.parent.id, taskId);
+  assert.equal((await client.call('task_list', { ...query, task_id: taskId })).parent, null);
   const { event: taskEvent } = await client.send({
     groupId, text: `Review ${taskId}`, mode: 'mail', to: ['fixture'],
   });

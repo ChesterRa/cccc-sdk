@@ -5,6 +5,17 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+## [0.4.74]
+
+Targets CCCC 0.4.74 and updates the collaboration and daemon IPC standards
+for changes since 0.4.72. The public client methods are unchanged.
+
+- Read a task and its direct parent together with `task_list` via `call`.
+- Continue a local cross-Group thread using the sending Group's original
+  event ID. Reuse the same `client_id` for a retry of the same send.
+- Check a new `tracked_send` result for recipient warnings. A replay
+  returns the original identifiers without repeating those warnings.
+
 ## [0.4.72]
 
 Targets CCCC 0.4.72 and updates the daemon IPC mirror.

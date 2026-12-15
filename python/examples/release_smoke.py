@@ -102,6 +102,13 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
     task = c.context_sync(group_id=g, by='user', ops=[
         {'op': 'task.create', 'title': 'SDK task search fixture'},
     ])['changes'][0]['task_id']
+    child = c.context_sync(group_id=g, by='user', ops=[
+        {'op': 'task.create', 'title': 'Review the result', 'parent_id': task},
+    ])['changes'][0]['task_id']
+    query = {'group_id': g, 'by': 'user', 'include_parent': True}
+    pair = c.call('task_list', {**query, 'task_id': child})
+    assert pair['task']['id'] == child and pair['parent']['id'] == task
+    assert c.call('task_list', {**query, 'task_id': task})['parent'] is None
     task_event = c.send(group_id=g, text=f'Review {task}', message_mode='mail', to=['fixture'])['event']
     matches = c.call('ledger_search', {'group_id': g, 'task_id': task})['events']
     assert [event['id'] for event in matches] == [task_event['id']]
