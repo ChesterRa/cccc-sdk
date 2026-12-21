@@ -1,5 +1,10 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+Version 0.4.82 targets CCCC 0.4.82. Python `task_update` and TypeScript
+`taskUpdate` now apply an explicit `status`. Omit it when editing other
+fields only. When `tracked_send` creates a task, read `context_result.task`
+instead of searching `context_result.context.tasks`.
+
 Version 0.4.74 targets CCCC 0.4.74. Use the existing `call` method to
 read a task with its parent or continue a local cross-Group thread
 you started.
@@ -159,7 +164,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.74"
+cccc-sdk = "0.4.82"
 ```
 
 ```rust
@@ -183,7 +188,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.74**. `spec/core.json` records
+  release number. This version targets **0.4.82**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

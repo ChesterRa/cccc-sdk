@@ -2,7 +2,11 @@
 
 TypeScript/Node.js client for the CCCC daemon (IPC v1).
 
-This version targets CCCC 0.4.74.
+This version targets CCCC 0.4.82.
+
+When `tracked_send` creates a task, read `context_result.task` instead of
+searching `context_result.context.tasks`. The daemon no longer includes
+the Group snapshot. Use `task_list` for other tasks.
 
 To read a task and its direct parent together, use `call` with `task_list`,
 `group_id`, `task_id` and `include_parent` set to true. A root task returns
@@ -52,6 +56,14 @@ Use generic `call()` with `host_status`
 to read the daemon host snapshot. DeepSeek and Web Model members report
 working states from CCCC's turn records, and Copilot, Kimi Code, Kiro, Droid
 and Grok Build members can report sign-in pauses.
+
+`ActorInfo` includes optional fields for saved session status, resume
+eligibility, the last resume error and a settings refusal. For runtimes
+that report a turn ID in `effective_active_task_id`, use `taskList` to
+look up coordination tasks separately. To check whether a member needs
+a manual start, use the generic call
+`client.call('actor_list', { group_id: groupId, include_manual_start: true })`.
+Only a confirmed requirement adds `runtime_manual_start_required: true`.
 
 In 0.4.68, the daemon can report `antigravity_login_required` when an
 Antigravity ACP member needs to sign in.
@@ -207,6 +219,16 @@ await client.taskMove({ groupId, taskId: 't_xxx', status: 'done' });
 await client.agentStateUpdate({ groupId, actorId: 'peer-impl', focus: 'testing' });
 await client.capabilitySearch({ groupId, query: 'docs' });
 ```
+
+`taskUpdate({ groupId, taskId, status: 'done' })` moves the task.
+SDK 0.4.74 could report success while leaving the status unchanged.
+Omit `status` when editing notes alone. Copying a status from an old
+snapshot can reopen or archive the task.
+
+For edits and a status change together, `taskUpdate` sends `task.update`
+then `task.move` in one `contextSync` request. If the move is rejected,
+the edits are not applied either. After an I/O error, reload the task
+before deciding what to retry. With only a status, it sends just `task.move`.
 
 ## Automation semantics
 
@@ -414,7 +436,8 @@ const lease = await client.assistantVoiceRecordingLease({
 ```typescript
 const client = await CCCCClient.create();
 
-// Tracked delegation — atomic task.create + send with idempotent replay
+// A task can be created even if sending its message fails.
+// On partial_failure, retry with the same idempotency key to reuse the task.
 const tracked = await client.trackedSend({
   groupId,
   title: 'Fix login race',
@@ -504,7 +527,7 @@ Apache-2.0
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.74. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.82. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

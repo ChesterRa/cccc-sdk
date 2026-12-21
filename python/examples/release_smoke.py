@@ -109,6 +109,9 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
     pair = c.call('task_list', {**query, 'task_id': child})
     assert pair['task']['id'] == child and pair['parent']['id'] == task
     assert c.call('task_list', {**query, 'task_id': task})['parent'] is None
+    c.task_update(group_id=g, task_id=child, by='user', notes='Reviewed', status='done')
+    saved = c.call('task_list', {**query, 'task_id': child})['task']
+    assert saved['status'] == 'done' and saved['notes'] == 'Reviewed'
     task_event = c.send(group_id=g, text=f'Review {task}', message_mode='mail', to=['fixture'])['event']
     matches = c.call('ledger_search', {'group_id': g, 'task_id': task})['events']
     assert [event['id'] for event in matches] == [task_event['id']]

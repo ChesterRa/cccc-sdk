@@ -2,7 +2,11 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.74.
+This version targets CCCC 0.4.82.
+
+When `tracked_send` creates a task, read `context_result.task` instead of
+searching `context_result.context.tasks`. The daemon no longer includes
+the Group snapshot. Use `task_list` for other tasks.
 
 To read a task and its direct parent together, use `call` with `task_list`,
 `group_id`, `task_id` and `include_parent` set to true. A root task returns
@@ -186,6 +190,16 @@ c.coordination_brief_update(group_id="g_xxx", objective="Ship SDK updates", by="
 c.task_move(group_id="g_xxx", task_id="t_xxx", status="done", by="user")
 c.agent_state_update(group_id="g_xxx", actor_id="peer-impl", focus="testing", by="peer-impl")
 ```
+
+`task_update(..., status="done")` moves the task. SDK 0.4.74 could
+report success while leaving the status unchanged. Omit `status` when
+editing notes alone. Copying a status from an old snapshot can reopen
+or archive the task.
+
+For edits and a status change together, `task_update` sends `task.update`
+then `task.move` in one `context_sync` request. If the move is rejected,
+the edits are not applied either. After an I/O error, reload the task
+before deciding what to retry. With only a status, it sends just `task.move`.
 
 Run a saved notification rule once without changing its schedule or run limit:
 
@@ -432,7 +446,8 @@ from cccc_sdk import CCCCClient
 
 c = CCCCClient()
 
-# Tracked delegation — atomic task.create + send with idempotent replay
+# A task can be created even if sending its message fails.
+# On partial_failure, retry with the same idempotency key to reuse the task.
 res = c.tracked_send(
     group_id="g_xxx",
     title="Fix login race",
@@ -494,7 +509,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.74. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.82. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

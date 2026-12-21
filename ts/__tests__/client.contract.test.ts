@@ -24,6 +24,42 @@ async function makeClient(calls: CallCapture[]): Promise<CCCCClient> {
 }
 
 describe('client contract parity', () => {
+  it('sends task edits and a status move in one request', async () => {
+    const calls: CallCapture[] = [];
+    const client = await makeClient(calls);
+    await client.taskUpdate({
+      groupId: 'g', taskId: 'T001', by: 'reviewer', dryRun: true,
+      status: 'done', notes: '', checklist: [], source: null,
+    });
+    assert.deepEqual(calls, [{
+      op: 'context_sync',
+      args: {
+        group_id: 'g', by: 'reviewer', dry_run: true,
+        ops: [
+          { op: 'task.update', task_id: 'T001', notes: '', checklist: [], source: null },
+          { op: 'task.move', task_id: 'T001', status: 'done' },
+        ],
+      },
+    }]);
+  });
+
+  it('sends only the requested task operation, treating a null status from JS as omitted', async () => {
+    const calls: CallCapture[] = [];
+    const client = await makeClient(calls);
+    const task = { groupId: 'g', taskId: 'T001' };
+    await client.taskUpdate({ ...task, status: 'archived' });
+    await client.taskUpdate({ ...task, title: 'Revise' });
+    await client.taskUpdate({ ...task, ...JSON.parse('{"status":null,"source":null}') });
+    await client.taskUpdate(task);
+    const args = { group_id: 'g', by: 'system', dry_run: false };
+    assert.deepEqual(calls, [
+      { op: 'task.move', task_id: 'T001', status: 'archived' },
+      { op: 'task.update', task_id: 'T001', title: 'Revise' },
+      { op: 'task.update', task_id: 'T001', source: null },
+      { op: 'task.update', task_id: 'T001' },
+    ].map(op => ({ op: 'context_sync', args: { ...args, ops: [op] } })));
+  });
+
   it('runs a saved automation rule with the expected version', async () => {
     const calls: CallCapture[] = [];
     const client = await makeClient(calls);

@@ -307,6 +307,38 @@ class TestClientContractParity(unittest.TestCase):
         self.assertNotIn("reply_required", args)
         self.assertNotIn("message_priority", args)
 
+    def test_task_update_sends_edits_and_move_in_one_request(self) -> None:
+        client = self._client()
+        result = {"success": True, "dry_run": True}
+        with patch.object(client, "call", return_value=result) as call:
+            actual = client.task_update(
+                group_id="g", task_id="T001", by="reviewer", dry_run=True,
+                status="done", notes="", checklist=[], source=None,
+            )
+        self.assertEqual(actual, result)
+        call.assert_called_once_with("context_sync", {
+            "group_id": "g", "by": "reviewer", "dry_run": True,
+            "ops": [
+                {"op": "task.update", "task_id": "T001", "notes": "", "checklist": [], "source": None},
+                {"op": "task.move", "task_id": "T001", "status": "done"},
+            ],
+        })
+
+    def test_task_update_sends_only_the_requested_operation(self) -> None:
+        client = self._client()
+        for fields, expected in [
+            ({"status": "archived"}, {"op": "task.move", "status": "archived"}),
+            ({"title": "Revise"}, {"op": "task.update", "title": "Revise"}),
+            ({"status": None, "source": None}, {"op": "task.update", "source": None}),
+            ({}, {"op": "task.update"}),
+        ]:
+            with self.subTest(fields=fields), patch.object(client, "call", return_value={}) as call:
+                client.task_update(group_id="g", task_id="T001", **fields)
+                call.assert_called_once_with("context_sync", {
+                    "group_id": "g", "by": "system", "dry_run": False,
+                    "ops": [{"task_id": "T001", **expected}],
+                })
+
     def test_context_v3_helpers_emit_context_sync_ops(self) -> None:
         captured: list[dict] = []
 

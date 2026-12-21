@@ -5,6 +5,22 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+## [0.4.82]
+
+Targets CCCC 0.4.82 and updates the context operations and daemon IPC
+standards since 0.4.74.
+
+- Python `task_update` and TypeScript `taskUpdate` now apply `status` in
+  the same request as any edits. An invalid status rejects the entire
+  request. Omit `status` when changing other fields only.
+- TypeScript `ActorInfo` describes optional session, manual start and
+  working state fields returned by the daemon.
+- When `tracked_send` creates a task, read `context_result.task` instead
+  of searching `context_result.context.tasks`. Use `task_list` for other tasks.
+- Use a new retry key for each new reply. Reusing your earlier non-Connect
+  message's key in the same Group for a different reply target can now
+  return `idempotency_conflict`.
+
 ## [0.4.74]
 
 Targets CCCC 0.4.74 and updates the collaboration and daemon IPC standards

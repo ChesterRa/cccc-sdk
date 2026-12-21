@@ -1688,6 +1688,10 @@ export interface ActorInfo {
   /** `unknown` with reason `runtime_owner_unavailable` when the owner cannot be verified. */
   effective_working_state?: string;
   effective_working_reason?: string;
+  /** Observation time, when known. */
+  effective_working_updated_at?: string | null;
+  /** Can identify a runtime turn. Use taskList for coordination task IDs. */
+  effective_active_task_id?: string | null;
   /** Display-only report from the Actor's current primary PTY. */
   terminal_program_status?: {
     session_started_at: string;
@@ -1701,6 +1705,13 @@ export interface ActorInfo {
   web_model_delivery_attention?: 'ambiguous' | 'blocked' | 'failed' | null;
   /** Present only for externally owned Actors. */
   external_session_kind?: 'local' | 'device';
+  runtime_session_status?: string | null;
+  runtime_session_resume_eligible?: boolean | null;
+  runtime_session_last_resume_error?: string | null;
+  /** Last known settings refusal for the saved conversation, when still applicable. */
+  runtime_session_refused_reason?: string | null;
+  /** Only present when actor_list requests include_manual_start and observes a manual start gate. */
+  runtime_manual_start_required?: true;
   /** When CCCC recorded that a saved conversation was not resumed; not provider creation time. */
   runtime_session_replaced_at?: string | null;
   /** Open reason list; unknown values must not prevent reading the Actor. */

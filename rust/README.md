@@ -4,7 +4,11 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.74.
+This version targets CCCC 0.4.82.
+
+When `tracked_send` creates a task, read `context_result.task` instead of
+searching `context_result.context.tasks`. The daemon no longer includes
+the Group snapshot. Use `task_list` for other tasks.
 
 To read a task and its direct parent together, use `call` with `task_list`,
 `group_id`, `task_id` and `include_parent` set to true. A root task returns
@@ -103,7 +107,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.74"
+cccc-sdk = "0.4.82"
 ```
 
 ## Quick start

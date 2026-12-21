@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.74**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.82**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,26 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.82 alignment
+
+- Python `task_update` and TypeScript `taskUpdate` send edits and an explicit
+  status change in one `context_sync` request. The daemon processes the
+  edits before `task.move`. A rejected move leaves the edits unapplied.
+  Omit `status` when editing a saved task without changing its state.
+  Rust callers can supply the same operations through `context_sync`.
+- When `tracked_send` creates a task, `context_result.task` holds the new
+  record even if the linked send fails. Retrying the send with an existing
+  task returns a null `context_result`. A replay of an accepted message
+  omits it. Use `task_list` to read the current task.
+- Retry a reply with the same key and parent. When replying to a different
+  message, use a new key. Reusing a key from an earlier non-Connect message
+  by the same sender in the same Group can return `idempotency_conflict`.
+- To include replies to task messages, use `call` with `ledger_search`,
+  `group_id`, `kind: "chat"`, `task_id` and `include_task_replies: true`.
+  Only rely on reply membership when the returned page carries the same
+  marker. Older daemons can ignore the option. A hidden or missing message
+  breaks the reply chain.
 
 ## 0.4.74 alignment
 

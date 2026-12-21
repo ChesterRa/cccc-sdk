@@ -107,6 +107,10 @@ try {
   assert.equal(pair.task.id, childId);
   assert.equal(pair.parent.id, taskId);
   assert.equal((await client.call('task_list', { ...query, task_id: taskId })).parent, null);
+  await client.taskUpdate({ groupId, taskId: childId, by: 'user', notes: 'Reviewed', status: 'done' });
+  const saved = (await client.call('task_list', { ...query, task_id: childId })).task;
+  assert.equal(saved.status, 'done');
+  assert.equal(saved.notes, 'Reviewed');
   const { event: taskEvent } = await client.send({
     groupId, text: `Review ${taskId}`, mode: 'mail', to: ['fixture'],
   });

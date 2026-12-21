@@ -942,13 +942,11 @@ class CCCCClient(
         checklist: Optional[List[Dict[str, Any]]] = None,
         source: Any = ...,
     ) -> Dict[str, Any]:
-        op = _compact(
+        """Apply edits and an optional status move in one batch. Omit status to keep it unchanged."""
+        edits = _compact(
             {
-                "op": "task.update",
-                "task_id": str(task_id),
                 "title": title,
                 "outcome": outcome,
-                "status": status,
                 "assignee": assignee,
                 "priority": priority,
                 "blocked_by": [str(x) for x in blocked_by] if blocked_by is not None else None,
@@ -959,8 +957,13 @@ class CCCCClient(
             }
         )
         if source is not Ellipsis:
-            op["source"] = source
-        return self._context_op(group_id=group_id, by=by, dry_run=dry_run, op=op)
+            edits["source"] = source
+        ops: List[Dict[str, Any]] = []
+        if edits or status is None:
+            ops.append({"op": "task.update", "task_id": str(task_id), **edits})
+        if status is not None:
+            ops.append({"op": "task.move", "task_id": str(task_id), "status": status})
+        return self.context_sync(group_id=group_id, by=by, dry_run=dry_run, ops=ops)
 
     def task_move(
         self, *, group_id: str, task_id: str, status: str, by: str = "system", dry_run: bool = False

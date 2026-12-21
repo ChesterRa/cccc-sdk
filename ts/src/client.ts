@@ -1044,13 +1044,12 @@ export class CCCCClient {
     }), options.by, options.dryRun);
   }
 
+  /** Apply edits and an optional status move in one batch. Omit status to keep it unchanged. */
   async taskUpdate(options: TaskUpdateOptions): Promise<Record<string, unknown>> {
-    return this.contextOp(options.groupId, compactRecord({
-      op: 'task.update',
-      task_id: options.taskId,
+    const { groupId, taskId, status, by, dryRun } = options;
+    const edits = compactRecord({
       title: options.title,
       outcome: options.outcome,
-      status: options.status,
       assignee: options.assignee,
       priority: options.priority,
       blocked_by: options.blockedBy,
@@ -1059,7 +1058,15 @@ export class CCCCClient {
       notes: options.notes,
       checklist: options.checklist,
       source: options.source,
-    }), options.by, options.dryRun);
+    });
+    const ops: Record<string, unknown>[] = [];
+    if (Object.keys(edits).length > 0 || status == null) {
+      ops.push({ op: 'task.update', task_id: taskId, ...edits });
+    }
+    if (status != null) {
+      ops.push({ op: 'task.move', task_id: taskId, status });
+    }
+    return this.contextSync({ groupId, by, dryRun, ops });
   }
 
   async taskMove(options: TaskMoveOptions): Promise<Record<string, unknown>> {
