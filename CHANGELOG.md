@@ -5,6 +5,15 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+### 0.4.92 candidate
+
+- Align the CCCS, daemon IPC and context operations mirrors with CCCC
+  0.4.92. The Connect standard is unchanged.
+- TypeScript lists OMP and exposes partial startup failures through
+  `groupStart().failed_actors` on the resolved result.
+- The three release smoke tests now check `task_list` search against
+  completed checklist items. Replies may omit a quote for visibility reasons.
+
 ## [0.4.82]
 
 Targets CCCC 0.4.82 and updates the context operations and daemon IPC

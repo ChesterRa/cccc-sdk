@@ -289,9 +289,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let task = call(
         "context_sync",
-        json!({"group_id":group_id,"by":"user","ops":[{"op":"task.create","title":"SDK task search fixture"}]}),
+        json!({"group_id":group_id,"by":"user","ops":[{
+            "op":"task.create","title":"SDK task search fixture",
+            "checklist":[{"text":"Verify checksum","status":"done"}]
+        }]}),
     )?;
     let task_id = task["changes"][0]["task_id"].as_str().expect("task id");
+    let found = call(
+        "task_list",
+        json!({"group_id":group_id,"query":"CHECKSUM","limit":10}),
+    )?;
+    assert_eq!(found["tasks"].as_array().unwrap().len(), 1);
+    assert_eq!(found["tasks"][0]["id"], task_id);
     let child = call(
         "context_sync",
         json!({"group_id":group_id,"by":"user","ops":[

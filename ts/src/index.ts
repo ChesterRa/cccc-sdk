@@ -249,6 +249,7 @@ export type {
   PingResult,
   GroupsResult,
   GroupShowResult,
+  GroupStartResult,
   GroupCreateResult,
   ActorListResult,
   ActorAddResult,

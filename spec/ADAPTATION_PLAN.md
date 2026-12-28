@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.82**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.92**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,18 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.92 alignment
+
+- A successful `group_start` may report partial startup in `failed_actors`.
+  Each reason is an open string. For `actors_not_started` inspect the error
+  details. The daemon also supports OMP.
+- Use `task_list` with `query` to match checklist text, including completed
+  items. The release tests exercise this through the generic IPC call.
+- A reply may lack a quote even with a valid parent. Keep the daemon's
+  visibility decision. The upstream IPC contract treats `source_*` fields as
+  inbound IM provenance, drops them on reply and does not accept them on
+  `send_files`. The SDK follows the upstream argument lists.
 
 ## 0.4.82 alignment
 

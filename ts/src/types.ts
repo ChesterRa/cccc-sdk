@@ -448,6 +448,7 @@ export type AgentRuntime =
   | 'grok'
   | 'hermes'
   | 'kimi'
+  | 'omp'
   | 'opencode'
   | 'pi'
   | 'qoder'
@@ -1781,6 +1782,16 @@ export interface GroupShowResult {
 /** Result of group_create */
 export interface GroupCreateResult {
   group: GroupInfo;
+}
+
+export interface GroupStartResult extends Record<string, unknown> {
+  group: Record<string, unknown>;
+  running: true;
+  runtimes: Array<Record<string, unknown>>;
+  skipped_retired_actor_ids?: string[];
+  /** Members that failed to launch even though the Group started. */
+  failed_actors?: Array<{ actor_id: string; reason: string }>;
+  runtime_sessions_replaced?: Array<{ actor_id: string; at: string; reasons: string[]; message: string }>;
 }
 
 /** Result of actor_list */

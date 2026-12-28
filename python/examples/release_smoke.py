@@ -100,8 +100,11 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
         assert result['event']['data']['answer'] == value
 
     task = c.context_sync(group_id=g, by='user', ops=[
-        {'op': 'task.create', 'title': 'SDK task search fixture'},
+        {'op': 'task.create', 'title': 'SDK task search fixture',
+         'checklist': [{'text': 'Verify checksum', 'status': 'done'}]},
     ])['changes'][0]['task_id']
+    found = c.call('task_list', {'group_id': g, 'query': 'CHECKSUM', 'limit': 10})
+    assert [row['id'] for row in found['tasks']] == [task]
     child = c.context_sync(group_id=g, by='user', ops=[
         {'op': 'task.create', 'title': 'Review the result', 'parent_id': task},
     ])['changes'][0]['task_id']

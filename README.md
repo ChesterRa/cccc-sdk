@@ -1,5 +1,9 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+Version 0.4.92 targets CCCC 0.4.92. Check `failed_actors` even when
+`group_start` succeeds. A reply can omit `quote_text` when its recipients
+cannot read the original message.
+
 Version 0.4.82 targets CCCC 0.4.82. Python `task_update` and TypeScript
 `taskUpdate` now apply an explicit `status`. Omit it when editing other
 fields only. When `tracked_send` creates a task, read `context_result.task`
@@ -164,7 +168,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.82"
+cccc-sdk = "0.4.92"
 ```
 
 ```rust
@@ -188,7 +192,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.82**. `spec/core.json` records
+  release number. This version targets **0.4.92**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

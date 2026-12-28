@@ -4,6 +4,9 @@ import type {
 } from '../src/index.js';
 
 declare const client: CCCCClient;
+declare const started: Awaited<ReturnType<CCCCClient['groupStart']>>;
+const failedReason: string | undefined = started.failed_actors?.[0]?.reason;
+const startup: import('../src/index.js').GroupStartResult = started;
 
 const background: ActorRuntimeMode = 'acp';
 void client.actorAdd({ groupId: 'g_1', runtime: 'grok', runtimeMode: background });

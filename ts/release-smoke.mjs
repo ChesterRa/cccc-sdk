@@ -95,9 +95,14 @@ try {
   }
 
   const task = await client.contextSync({
-    groupId, by: 'user', ops: [{ op: 'task.create', title: 'SDK task search fixture' }],
+    groupId, by: 'user', ops: [{
+      op: 'task.create', title: 'SDK task search fixture',
+      checklist: [{ text: 'Verify checksum', status: 'done' }],
+    }],
   });
   const taskId = task.changes[0].task_id;
+  const found = await client.call('task_list', { group_id: groupId, query: 'CHECKSUM', limit: 10 });
+  assert.deepEqual(found.tasks.map(row => row.id), [taskId]);
   const child = await client.contextSync({
     groupId, by: 'user', ops: [{ op: 'task.create', title: 'Review the result', parent_id: taskId }],
   });

@@ -57,6 +57,7 @@ import type {
   PingResult,
   GroupsResult,
   GroupShowResult,
+  GroupStartResult,
   GroupCreateResult,
   ActorListResult,
   ActorAddResult,
@@ -508,8 +509,8 @@ export class CCCCClient {
   /**
    * Start group
    */
-  async groupStart(groupId: string, by = 'user'): Promise<Record<string, unknown>> {
-    return this.call('group_start', { group_id: groupId, by });
+  async groupStart(groupId: string, by = 'user'): Promise<GroupStartResult> {
+    return this.call('group_start', { group_id: groupId, by }) as Promise<GroupStartResult>;
   }
 
   /**
