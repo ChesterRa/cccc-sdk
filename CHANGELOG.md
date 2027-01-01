@@ -5,6 +5,25 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+### 0.4.97 candidate
+
+- Align the CCCS, daemon IPC and context operations mirrors with CCCC
+  0.4.97. The Connect standard is unchanged.
+- Python `actor_list` and TypeScript `actorList` accept optional
+  `include_terminal_runtime` / `includeTerminalRuntime` (since CCCC 0.4.96) so
+  callers can request `effective_runtime` from a running primary PTY's launch
+  record when it matches the member. TypeScript documents `effective_runtime` on
+  `ActorInfo`; Rust callers can pass `include_terminal_runtime` via generic
+  `call("actor_list", ...)`.
+- Task writes no longer return `review_reminder` (since CCCC 0.4.96; older
+  `meta.finished_since_review_reminder` values are left unchanged).
+- Python and TypeScript callers can pass a constraint revision when editing
+  the whole list, so a stale save fails instead of overwriting another edit.
+  TypeScript also exposes the revision and per-rule metadata on context reads.
+- Python `send_files` and TypeScript `sendFiles` accept a question about
+  attached files from a local member to the user. Rust callers can use the
+  existing JSON operations for these requests.
+
 ### 0.4.92 candidate
 
 - Align the CCCS, daemon IPC and context operations mirrors with CCCC

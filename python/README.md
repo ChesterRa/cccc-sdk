@@ -2,7 +2,19 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.92.
+This version targets CCCC 0.4.97.
+
+To replace the Group's constraints, read `coordination` with `context_get`.
+Pass its `constraints_rev` (including zero) as `constraints_rev` to
+`coordination_brief_update` with the edited list. Omitting the revision can overwrite
+someone else's edits. On `version_conflict`, reread the list before reconciling
+changes. Each `constraint_meta` entry describes the rule at the same index in
+`brief.constraints` in that snapshot.
+
+To ask about a file, a local member can call `send_files` with
+`message_mode` set to `request_reply`, `to` set to `["user"]`, and a `question`
+such as `{"v": 1, "prompt": "Which sections need changes?"}`. The daemon
+assigns option IDs when you supply choices.
 
 Check `failed_actors` on a successful `group_start` result. Each entry names
 an `actor_id` and a `reason`. A missing list means no such failures were
@@ -514,7 +526,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.92. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.97. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

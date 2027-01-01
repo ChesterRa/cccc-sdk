@@ -60,6 +60,29 @@ try {
   await client.inboxRead({ groupId, actorId: 'fixture' });
   await client.reply({ groupId, replyTo: event.id, text: 'reply', by: 'fixture' });
   await client.connectCatalog({ groupId });
+
+  const file = path.join(project, 'draft.md');
+  await fs.writeFile(file, 'Review draft');
+  const draft = {
+    groupId, paths: [file], by: 'fixture', to: ['user'], mode: 'request_reply', clientId: 'npm-attachment',
+    question: { v: 1, prompt: 'Use this draft?', options: [{ label: 'Use' }, { label: 'Edit' }] },
+  };
+  const sent = (await client.sendFiles(draft)).event;
+  assert.deepEqual(sent.data.question.options.map(option => option.id), ['A', 'B']);
+  await fs.unlink(file);
+  assert.equal((await client.sendFiles(draft)).event.id, sent.id);
+
+  const initial = (await client.contextGet(groupId)).coordination;
+  assert.equal(initial.constraints_rev, 0);
+  const save = { groupId, by: 'user', constraintsRev: initial.constraints_rev };
+  await client.coordinationBriefUpdate({ ...save, constraints: ['Review first'] });
+  await assert.rejects(client.coordinationBriefUpdate({ ...save, constraints: [] }),
+    { code: 'version_conflict' });
+  const storedRules = (await client.contextGet(groupId)).coordination;
+  assert.deepEqual(storedRules.brief.constraints, ['Review first']);
+  assert.ok(storedRules.constraint_meta[0].id);
+  assert.equal(storedRules.constraint_sources, undefined);
+
   await assert.rejects(client.contextSync({
     groupId, by: 'user', ifVersion: 'stale',
     ops: [{ op: 'coordination.brief.update', objective: 'must not persist' }],

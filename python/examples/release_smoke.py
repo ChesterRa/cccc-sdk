@@ -51,6 +51,28 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
     path = Path(folder) / 'file.txt'
     path.write_text('SDK artifact fixture')
     c.send_files(group_id=g, paths=[str(path)], message_mode='mail', to=['fixture'])
+
+    draft = dict(group_id=g, paths=[str(path)], by='fixture', to=['user'],
+                 message_mode='request_reply', client_id='python-attachment',
+                 question={'v': 1, 'prompt': 'What should change?'})
+    sent = c.send_files(**draft)['event']
+    assert sent['data']['question']['prompt'] == draft['question']['prompt']
+    path.unlink()
+    assert c.send_files(**draft)['event']['id'] == sent['id']
+
+    rev = c.context_get(group_id=g)['coordination']['constraints_rev']
+    assert rev == 0
+    c.coordination_brief_update(group_id=g, by='user', constraints=['Review first'], constraints_rev=rev)
+    try:
+        c.coordination_brief_update(group_id=g, by='user', constraints=[], constraints_rev=rev)
+    except DaemonAPIError as error:
+        assert error.code == 'version_conflict'
+    else:
+        raise AssertionError('stale constraint list accepted')
+    saved = c.context_get(group_id=g)['coordination']
+    assert saved['brief']['constraints'] == ['Review first']
+    assert saved['constraint_meta'][0]['id'] and 'constraint_sources' not in saved
+
     c.connect_catalog(group_id=g)
     try:
         c.context_sync(group_id=g, by='user', if_version='stale', ops=[{'op': 'coordination.brief.update', 'objective': 'must not persist'}])

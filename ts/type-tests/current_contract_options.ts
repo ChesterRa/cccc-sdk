@@ -8,6 +8,23 @@ declare const started: Awaited<ReturnType<CCCCClient['groupStart']>>;
 const failedReason: string | undefined = started.failed_actors?.[0]?.reason;
 const startup: import('../src/index.js').GroupStartResult = started;
 
+declare const snapshot: Awaited<ReturnType<CCCCClient['contextGet']>>;
+const { constraints_rev, constraint_meta } = snapshot.coordination;
+const previousDate: string | undefined = constraint_meta?.[0]?.replaces?.date;
+void client.coordinationBriefUpdate({
+  groupId: 'g1', by: 'user', constraints: snapshot.coordination.brief.constraints,
+  constraintsRev: constraints_rev,
+});
+// @ts-expect-error Ordinary context reads do not expose message links.
+void snapshot.coordination.constraint_sources;
+void client.sendFiles({
+  groupId: 'g1', by: 'lead', to: ['user'], paths: ['plan.md'], mode: 'request_reply',
+  question: {
+    v: 1, prompt: 'Use this draft?', options: [{ label: 'Use it' }, { label: 'Revise it' }],
+    recommended: { option_id: 'A', reason: 'Reviewed' },
+  },
+});
+
 const background: ActorRuntimeMode = 'acp';
 void client.actorAdd({ groupId: 'g_1', runtime: 'grok', runtimeMode: background });
 void client.actorProfileUpsert({ profile: { name: 'Grok', runtime: 'grok', runtimeMode: 'default' } });
@@ -109,6 +126,7 @@ void client.groupSpaceProviderHealthCheck({ authJson: '{"cookies":[]}' });
 void client.groupSpaceProviderAuth({ action: 'disconnect', projected: true });
 void client.taskDelete({ groupId: 'g_1', taskId: 't-planned', dryRun: true });
 void client.actorAdd({ groupId: 'g_1', modelLabel: 'Model A' });
+void client.actorList('g_1', { includeTerminalRuntime: true });
 void client.inboxSummary({ groupId: 'g_1', cutoff: '2026-11-02T00:00:00Z' }).then(result => {
   const count: number = result.actors[0].awaiting_count;
   void count;

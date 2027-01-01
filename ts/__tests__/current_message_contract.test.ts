@@ -39,7 +39,7 @@ it('maps summary and model labels', async () => {
   assert.equal(calls.pop()?.args?.['model_label'], 'Model A');
 });
 
-it('passes sender and group activity and preserves review reminders', async () => {
+it('passes sender, group activity, and includeTerminalRuntime and preserves result fields', async () => {
   const c = await client();
   const calls: Array<{ op: string; args?: Record<string, unknown> }> = [];
   const activity = { days: 14, since: '2026-11-01T00:00:00Z', user: {}, members: [] };
@@ -50,9 +50,16 @@ it('passes sender and group activity and preserves review reminders', async () =
   assert.ok(!('sender' in (calls.at(-1)?.args ?? {})));
   assert.equal(await c.groupActivity({ groupId: 'g_1', by: 'foreman' }), activity);
   assert.deepEqual(calls.at(-1), { op: 'group_activity', args: { group_id: 'g_1', by: 'foreman' } });
-  const reminder = { changes: [], review_reminder: 'Review the team' };
-  c.call = async () => reminder;
-  assert.equal(await c.contextSync({ groupId: 'g_1', ops: [], by: 'foreman' }), reminder);
+  const listed = { actors: [{ id: 'peer', runtime: 'codex', effective_runtime: 'claude' }] };
+  c.call = async (op, args) => { calls.push({ op, args }); return listed; };
+  assert.deepEqual(await c.actorList('g_1', { includeTerminalRuntime: true }), listed);
+  assert.deepEqual(calls.at(-1), { op: 'actor_list', args: { group_id: 'g_1', include_terminal_runtime: true } });
+  await c.actorList('g_1');
+  assert.deepEqual(calls.at(-1), { op: 'actor_list', args: { group_id: 'g_1' } });
+  // Task writes no longer return review_reminder since CCCC 0.4.96, and empty ops omit task_revisions.
+  const syncResult = { success: true, dry_run: false, version: 'v1', changes: [] };
+  c.call = async () => syncResult;
+  assert.equal(await c.contextSync({ groupId: 'g_1', ops: [], by: 'foreman' }), syncResult);
 });
 
 it('fails the removed Voice operations without dispatching', async () => {

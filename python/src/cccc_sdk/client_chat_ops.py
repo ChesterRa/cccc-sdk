@@ -110,6 +110,7 @@ class ChatOpsMixin:
         by: str = "user",
         to: Optional[List[str]] = None,
         client_id: str = "",
+        question: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Upload active-scope files and send them in one chat message."""
         if not isinstance(paths, list):
@@ -130,6 +131,8 @@ class ChatOpsMixin:
             args["insight"] = str(insight)
         if client_id:
             args["client_id"] = str(client_id)
+        if question is not None:
+            args["question"] = question
         return self.call("send_files", args)
 
     def reply(

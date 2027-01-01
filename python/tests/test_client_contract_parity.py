@@ -64,6 +64,33 @@ class TestClientContractParity(unittest.TestCase):
         self.assertNotIn("priority", args)
         self.assertNotIn("reply_required", args)
 
+    def test_send_files_with_question(self) -> None:
+        client = self._client()
+        question = {"v": 1, "prompt": "Use the attached draft?",
+                    "options": [{"label": "Use it"}, {"label": "Revise it"}]}
+        with patch.object(client, "call", return_value={}) as call:
+            client.send_files(
+                group_id="g1", by="lead", to=["user"], paths=["plan.md"],
+                message_mode="request_reply", question=question, client_id="draft-1",
+            )
+        call.assert_called_once_with("send_files", {
+            "group_id": "g1", "by": "lead", "to": ["user"], "paths": ["plan.md"],
+            "text": "", "message_mode": "request_reply", "question": question,
+            "client_id": "draft-1",
+        })
+
+    def test_constraint_revision_zero_is_sent_inside_the_brief_op(self) -> None:
+        client = self._client()
+        with patch.object(client, "call", return_value={}) as call:
+            client.coordination_brief_update(
+                group_id="g1", by="user", constraints=["Review first"], constraints_rev=0,
+            )
+        self.assertEqual(call.call_args.args[0], "context_sync")
+        self.assertEqual(call.call_args.args[1]["ops"], [{
+            "op": "coordination.brief.update", "constraints": ["Review first"],
+            "constraints_rev": 0,
+        }])
+
     def test_send_files_maps_paths_into_one_daemon_operation(self) -> None:
         captured: list[dict] = []
 

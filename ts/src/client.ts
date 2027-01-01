@@ -534,10 +534,19 @@ export class CCCCClient {
   // ============================================================
 
   /**
-   * List actors in group
+   * List actors in group.
+   * Set `includeTerminalRuntime` to report `effective_runtime` from a running
+   * primary PTY's launch record when it matches the member.
    */
-  async actorList(groupId: string): Promise<Record<string, unknown>> {
-    return this.call('actor_list', { group_id: groupId });
+  async actorList(
+    groupId: string,
+    options?: { includeTerminalRuntime?: boolean },
+  ): Promise<Record<string, unknown>> {
+    const args: Record<string, unknown> = { group_id: groupId };
+    if (options?.includeTerminalRuntime !== undefined) {
+      args['include_terminal_runtime'] = options.includeTerminalRuntime;
+    }
+    return this.call('actor_list', args);
   }
 
   /**
@@ -1021,6 +1030,7 @@ export class CCCCClient {
       objective: options.objective,
       current_focus: options.currentFocus,
       constraints: options.constraints,
+      constraints_rev: options.constraintsRev,
       project_brief: options.projectBrief,
       project_brief_stale: options.projectBriefStale,
     }), options.by, options.dryRun);

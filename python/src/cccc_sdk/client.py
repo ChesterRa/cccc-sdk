@@ -311,8 +311,16 @@ class CCCCClient(
     def group_stop(self, *, group_id: str, by: str = "user") -> Dict[str, Any]:
         return self.call("group_stop", {"group_id": str(group_id), "by": str(by)})
 
-    def actor_list(self, group_id: str) -> Dict[str, Any]:
-        return self.call("actor_list", {"group_id": str(group_id)})
+    def actor_list(
+        self,
+        group_id: str,
+        *,
+        include_terminal_runtime: Optional[bool] = None,
+    ) -> Dict[str, Any]:
+        args: Dict[str, Any] = {"group_id": str(group_id)}
+        if include_terminal_runtime is not None:
+            args["include_terminal_runtime"] = bool(include_terminal_runtime)
+        return self.call("actor_list", args)
 
     def actor_add(
         self,
@@ -867,6 +875,7 @@ class CCCCClient(
         objective: Optional[str] = None,
         current_focus: Optional[str] = None,
         constraints: Optional[List[str]] = None,
+        constraints_rev: Optional[int] = None,
         project_brief: Optional[str] = None,
         project_brief_stale: Optional[bool] = None,
     ) -> Dict[str, Any]:
@@ -876,6 +885,7 @@ class CCCCClient(
                 "objective": objective,
                 "current_focus": current_focus,
                 "constraints": [str(x) for x in constraints] if constraints is not None else None,
+                "constraints_rev": constraints_rev,
                 "project_brief": project_brief,
                 "project_brief_stale": project_brief_stale,
             }

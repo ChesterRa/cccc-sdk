@@ -1454,11 +1454,12 @@ mod tests {
     }
 
     #[test]
-    fn team_review_filters_and_reminders_reach_the_caller() {
+    fn team_review_filters_and_actor_terminal_runtime_reach_the_caller() {
         let responses = vec![
             "{\"v\":1,\"ok\":true,\"result\":{\"messages\":[],\"has_more\":false}}\n",
             "{\"v\":1,\"ok\":true,\"result\":{\"days\":14,\"since\":\"2026-11-01T00:00:00Z\",\"user\":{\"messages_sent\":2,\"messages_to_user\":0,\"scheduled_notices\":0,\"last_message_at\":\"\"},\"members\":[{\"actor_id\":\"peer\",\"tasks_open\":1,\"messages_sent\":3,\"messages_to_user\":1,\"scheduled_notices\":2,\"last_message_at\":\"\"}]}}\n",
-            "{\"v\":1,\"ok\":true,\"result\":{\"changes\":[],\"review_reminder\":\"Review the team\"}}\n",
+            "{\"v\":1,\"ok\":true,\"result\":{\"success\":true,\"dry_run\":false,\"version\":\"v1\",\"changes\":[]}}\n",
+            "{\"v\":1,\"ok\":true,\"result\":{\"actors\":[{\"id\":\"peer\",\"runtime\":\"codex\",\"effective_runtime\":\"claude\"}]}}\n",
         ];
         let (endpoint, server) = server_sequence(responses);
         let client = CCCCClient::new(endpoint);
@@ -1477,8 +1478,20 @@ mod tests {
         let activity = client.group_activity("g_1", "foreman", None).unwrap();
         assert_eq!(activity.members[0].counts.scheduled_notices, 2);
         assert_eq!(activity.members[0].tasks_open, 1);
+        // Task writes no longer return review_reminder since CCCC 0.4.96, and empty ops omit task_revisions.
         let result = client.context_sync("g_1", "foreman", vec![]).unwrap();
-        assert_eq!(result["review_reminder"], "Review the team");
+        assert_eq!(result["changes"], json!([]));
+        assert!(result.get("task_revisions").is_none());
+        let listed = client
+            .call(
+                "actor_list",
+                object([
+                    ("group_id", json!("g_1")),
+                    ("include_terminal_runtime", json!(true)),
+                ]),
+            )
+            .unwrap();
+        assert_eq!(listed["actors"][0]["effective_runtime"], "claude");
         let requests: Vec<Value> = server
             .join()
             .unwrap()
@@ -1491,6 +1504,10 @@ mod tests {
         assert_eq!(
             requests[1],
             json!({"v":1,"op":"group_activity","args":{"group_id":"g_1","by":"foreman"}})
+        );
+        assert_eq!(
+            requests[3],
+            json!({"v":1,"op":"actor_list","args":{"group_id":"g_1","include_terminal_runtime":true}})
         );
     }
 

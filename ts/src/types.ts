@@ -342,6 +342,13 @@ export interface SendFilesOptions {
   by?: string;
   to?: string[];
   clientId?: string;
+  /** Local member to user, in request_reply mode. The daemon assigns option IDs. */
+  question?: {
+    v: 1;
+    prompt: string;
+    options?: { label: string; consequence?: string }[];
+    recommended?: { option_id: 'A' | 'B' | 'C' | 'D'; reason: string };
+  };
 }
 
 /** Send-cross-group options */
@@ -1541,6 +1548,8 @@ export interface CoordinationBriefUpdateOptions extends ContextWrapperOptions {
   objective?: string;
   currentFocus?: string;
   constraints?: string[];
+  /** Pass the revision from the same snapshot to guard against overwriting later edits. */
+  constraintsRev?: number;
   projectBrief?: string;
   projectBriefStale?: boolean;
 }
@@ -1674,6 +1683,10 @@ export interface ActorInfo {
   runtime_mode?: ActorRuntimeMode;
   /** An owner kept across an upgrade can still be running the previous mode. */
   effective_runtime_mode?: ActorRuntimeMode;
+  /**
+   * Registered runtime of a running managed session; with `include_terminal_runtime: true`,
+   * also reported from a running primary PTY's launch record when it matches the member.
+   */
   effective_runtime?: string;
   runner_effective?: string;
   runtime_state_source?: ActorRuntimeStateSource;
@@ -1870,6 +1883,15 @@ export interface ContextGetResult {
       updated_by: string;
       updated_at: string;
     };
+    constraints_rev?: number;
+    /** Entries correspond to brief.constraints at the same index in this snapshot. */
+    constraint_meta?: Array<{
+      id: string;
+      recorded_by?: string;
+      recorded_at?: string;
+      source_at?: string;
+      replaces?: { id: string; date?: string };
+    }>;
     tasks?: Array<Record<string, unknown>>;
   };
   agent_states: Array<Record<string, unknown>>;

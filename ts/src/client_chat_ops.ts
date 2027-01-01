@@ -89,6 +89,7 @@ const chatOps: ChatOps & ThisType<ChatClient & ChatOps> = {
     if (options.to) args['to'] = options.to;
     if (options.insight) args['insight'] = options.insight;
     if (options.clientId) args['client_id'] = options.clientId;
+    if (options.question !== undefined) args['question'] = options.question;
     return this.call('send_files', args);
   },
 

@@ -4,7 +4,16 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.92.
+This version targets CCCC 0.4.97.
+
+When replacing the Group's constraints via `context_sync`, put the
+`coordination.constraints_rev` from `context_get` in the
+`coordination.brief.update` operation as `constraints_rev`. Omitting it
+can overwrite intervening edits. The same snapshot pairs each entry of
+`coordination.constraint_meta` with the rule at that index in
+`coordination.brief.constraints`. A local member can use `call` with
+`send_files`, `message_mode: "request_reply"`, `to: ["user"]` and a
+`question` to ask about an attachment.
 
 Check `failed_actors` on a successful `group_start` result. Each entry names
 an `actor_id` and a `reason`. A missing list means no such failures were
@@ -112,7 +121,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.92"
+cccc-sdk = "0.4.97"
 ```
 
 ## Quick start

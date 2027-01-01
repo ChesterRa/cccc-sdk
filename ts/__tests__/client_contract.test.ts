@@ -105,6 +105,34 @@ describe('CCCCClient newer CCCC operation wrappers', () => {
     assert.equal(call.args.message_priority, undefined);
   });
 
+  it('sendFiles passes an input question without assigning option IDs', async () => {
+    const question = {
+      v: 1 as const, prompt: 'Use the attached draft?',
+      options: [{ label: 'Use it' }, { label: 'Revise it' }],
+    };
+    const call = await captureCall(client => client.sendFiles({
+      groupId: 'g1', by: 'lead', to: ['user'], paths: ['plan.md'],
+      mode: 'request_reply', question, clientId: 'draft-1',
+    }));
+    assert.deepEqual(call, {
+      op: 'send_files',
+      args: {
+        group_id: 'g1', by: 'lead', to: ['user'], paths: ['plan.md'],
+        text: '', message_mode: 'request_reply', question, client_id: 'draft-1',
+      },
+    });
+  });
+
+  it('coordinationBriefUpdate sends revision zero inside the brief operation', async () => {
+    const call = await captureCall(client => client.coordinationBriefUpdate({
+      groupId: 'g1', by: 'user', constraints: ['Review first'], constraintsRev: 0,
+    }));
+    assert.equal(call.op, 'context_sync');
+    assert.deepEqual(call.args.ops, [{
+      op: 'coordination.brief.update', constraints: ['Review first'], constraints_rev: 0,
+    }]);
+  });
+
   it('coordinationBriefUpdate emits context_sync coordination.brief.update', async () => {
     const call = await captureCall((client) => client.coordinationBriefUpdate({
       groupId: 'g1',

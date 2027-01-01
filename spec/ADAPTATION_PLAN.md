@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.92**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.97**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,54 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.97 alignment
+
+The standards mirrors match CCCC 0.4.97 (unchanged since 0.4.96):
+
+- `actor_list` accepts optional `include_terminal_runtime: true` (since 0.4.96)
+  to report `effective_runtime` from a running primary PTY's launch record when
+  it matches the member (a running managed session already reports its
+  registered runtime regardless of flags). The Web member list requests this
+  detail; the MCP member list does not.
+- Task writes no longer return `review_reminder` (since 0.4.96). Existing
+  `meta.finished_since_review_reminder` values in older Groups are left
+  unchanged.
+
+## 0.4.95 alignment
+
+- Read `coordination.constraints_rev` and `coordination.constraint_meta` from
+  the same `context_get` result as `coordination.brief.constraints`. Include
+  `constraints_rev` with a whole-list update to detect intervening edits.
+  Ordinary SDK reads omit private source links.
+- Use `context_sync` for a single rule. Set `by` explicitly to the user or
+  current foreman. The foreman must supply the full user message `event_id`.
+  For `coordination.constraint.keep`, supply `text` and either `constraints_rev`
+  to add or `replaces` with the current ID to replace. For
+  `coordination.constraint.drop`, supply the current `constraint_id`.
+- A local member can include `question` in a `send_files` request addressed
+  only to the user in `request_reply` mode. Supply option labels without IDs.
+- The daemon handles Group reset and launch limits. Read the details of
+  `command_limit_unsupported` and check the current actor state when a
+  restart fails. The error alone does not establish whether an actor is running.
+
+## Restarting the daemon
+
+- Keep using `shutdown_preserving_agents` for a planned restart that
+  should leave managed agents running. Never retry it as `shutdown`.
+  From 0.4.85, Windows can keep managed agents and both Windows and
+  macOS can keep Group terminals. Both builds must support the work
+  being kept. A shutdown reply acknowledges the request. Before starting
+  the replacement daemon, check `${CCCC_HOME}/daemon/shutdown-result.json`
+  for the expected daemon PID and request ID. The new daemon clears the
+  previous report when it starts.
+- Check the service manager's policy before stopping a supervised daemon.
+  With systemd's default `KillMode=control-group` or with `KillMode=mixed`,
+  stopping the service can terminate agents in its control group even
+  after CCCC reports them as retained.
+  The receipt describes what CCCC retained at shutdown. It cannot guarantee
+  that these processes survive the service stop. With `Restart=always`,
+  systemd can restart the old version before you install the new one.
 
 ## 0.4.92 alignment
 

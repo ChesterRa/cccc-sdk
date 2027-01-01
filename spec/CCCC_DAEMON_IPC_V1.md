@@ -976,7 +976,12 @@ cannot be read or confirmed reject startup with `chet_settings_unavailable`.
 
 Status includes the required boolean `manually_stopped`, the actual nullable
 owner `generation`, and `owner_busy`. A missing generation while the owner
-is busy does not confirm that the process has stopped. `chet_start_failed`
+is busy does not confirm that the process has stopped. While Group messages
+wait because the Runtime reported that Chet's turn for the last one failed,
+status also has `"backoff":{"waiting":16,"next_try_at":"2026-12-28T03:10:00Z"}`
+(example). The failed input MUST NOT be submitted again. `backoff` is absent
+when no message waits, while one is tried and when Chet is stopped. It does
+not outlive the Web process. `chet_start_failed`
 can supply the same classified `details.start_problem` as status. If Stop
 cannot confirm retirement, `chet_stop_failed` preserves the pause and the
 same owner for retry. An interrupted HTTP caller does not cancel an admitted
@@ -1383,6 +1388,67 @@ recorded in any Group ledger. While it is on, Chet also receives each Group
 answer a `request_reply` for the user through `reply` with `answer`. Only
 `request_reply` creates a reply obligation; Chet may also reply to an ordinary
 `send`.
+
+The Web host selects one waiting Group input at a time. The following
+order applies outside a pause after a failed Group turn. It MUST preserve
+each Group's enqueue order. When the queue includes unattended
+copies, it gives priority to Groups with a queued request still open for
+the user or a queued message addressed directly to Chet. It selects the
+Group with the oldest such message, then takes that Group's first input,
+even if this is an earlier ordinary copy. After three consecutive priority
+selections, it takes the oldest ordinary Group input if another Group
+without priority is waiting. With only direct messages to Chet, queue
+order is unchanged.
+
+During such a pause, a Group message from the user to Chet does not wait
+for the next try. It may overtake waiting member messages, including in the
+same Group. The user's own messages keep their order, and one that fails
+before the next try is due does not move that try. When a try is due, only
+the first waiting input of each Group is eligible. An ordinary copy goes
+first, then an open request, then a member's message to Chet.
+
+Recheck each Group's queued requests against its own ledger at selection time
+using the same closure rules as `user_reply_requests`. A reply or cancellation removes the
+request's priority and leaves its copy in the queue. A copy that unattended
+mode no longer covers leaves the queue before a selection, and nothing in its
+Group waits for it. Only inputs already
+in the bounded dispatch queue compete for the next turn. A registered
+input that did not fit can join on a later sweep. Selection does not
+interrupt a running turn, change private input precedence or extend a
+wait deadline. It MUST NOT bypass source validation, the dispatch claim
+or the daemon's checks at answer time.
+
+For an unattended copy, the Web host may include `group_goal` in the context
+sent to Chet. It can contain the Group's `objective`, `current_focus`,
+`brief_updated_at` and up to five of the sender's open tasks in `sender_tasks`
+(`id`, `title` and `outcome` when present, active tasks first). The timestamp
+covers the whole brief, not a verification of each field.
+
+When preparing such a copy, the host MUST use the source Group's current
+coordination brief if available. Include `group_goal.constraints` as an ordered
+array of strings, even when there is no objective, focus or open task. A
+successfully read brief with no constraints yields `[]`. If the brief or its
+list cannot be read, omit the list and its count. Absence does not establish
+that there are no constraints. Failure to read the sender's tasks MUST NOT erase
+a successfully read list.
+
+The constraint fields have a separate 4,096-byte budget, measured as a compact
+UTF-8 JSON object containing just `constraints` and, when needed,
+`constraints_omitted`. Do not reduce the existing goal, task or history
+allowance. Send the whole list if it fits. Otherwise send the longest prefix of
+complete entries that fits together with `group_goal.constraints_omitted`, the
+positive number of remaining entries. When no entry fits, send `[]` and that
+positive count. Never split an entry, put a notice in the list, include message
+identifiers or copy other brief fields into it.
+
+Chet is instructed to consult `cccc_coordination(action="get")` with the same
+`group_id` when the list is missing or incomplete, to follow applicable
+constraints, and to leave a question open when a constraint reserves the
+decision or action to the user. A constraint grants no permission to Chet or to
+a member. These instructions do not alter the daemon's answer checks.
+Unavailable context MUST NOT block delivery or change who may answer. The
+projection does not modify the source event or Chet's stored reference. Messages
+addressed directly to Chet do not receive this projection.
 
 #### `unattended_update`
 
@@ -2873,6 +2939,13 @@ Read the effective group startup preamble. A non-empty group override replaces
 the built-in preamble body on the next preamble delivery; the fixed CCCC
 identity and protocol frame remains in place.
 
+A preamble delivery MUST also carry the receiving actor's own
+`## @actor: <actor_id>` text from `CCCC_HELP.md`, unchanged and directly after
+the identity line, when that text is not empty. It MUST NOT carry another
+actor's text, a role block or the common help. Without such a text the preamble
+is the same as before. `actor_prompt` returns this rendered text under the read
+permissions of `actor_notes_get`.
+
 A managed Claude Code or Codex Actor SHOULD also receive the fixed protocol
 rules as standing instructions when its provider session launches, because the
 provider can compact the first delivery away. This copy is optional and never
@@ -2998,7 +3071,10 @@ Result when listing:
 #### `actor_notes_set`
 
 Create or replace one existing actor's scoped note in the canonical group help
-document. Only `user` or the foreman may mutate actor notes. The daemon MUST
+document. The text joins the preamble of an actor that starts after the change. An
+actor that is already running may still get the text from its start; this
+operation does not notify it. Only `user` or the foreman may mutate actor notes.
+The daemon MUST
 preserve common, role, other-actor, Voice Secretary, and unknown tagged blocks,
 write atomically, and MUST NOT create a Context or actor-record copy.
 If a line of `content` starts a new section (`##` at the start of a line
@@ -3078,6 +3154,7 @@ Notes:
 - After authorization and a successful stop of the Group's sessions, the daemon stops processes that escaped those process trees (for example a child that called `setsid`) and remain attributed to the Group: same user, `CCCC_GROUP_ID` equal to the Group ID, and canonical `CCCC_HOME` equal to the daemon's home. Processes observed in another home with the same Group ID are excluded, and so is OMP's per-user worker process, which can carry the first member's environment while the user's own OMP sessions use it. Each process is identified by `pid` and `start_time` and revalidated before SIGTERM and again before SIGKILL; a mismatch or unreadable identity prevents signalling. Signals use numeric PIDs, so revalidation narrows but does not eliminate the race between the last check and signal delivery. `exited` is confirmed termination; `running` means the process was still running after the final wait or could not be signalled. This is a one-shot cleanup with TERM and KILL wait budgets totalling about 2.5 s, plus scanning and identity-check overhead. On platforms other than Linux `reaped_processes` is always empty.
 - Cleanup runs before fallible settings or directory deletion, so a later deletion error does not skip this cleanup. As with the existing session stop, preserving Group configuration after a filesystem error does not restore its stopped processes. A failed authorization or session stop does not start this additional cleanup.
 - `group_reset` completes the same stop and cleanup for the old Group before switching the active Group or deleting the old directory. Its result reports `old_reaped_processes`, which may be nonempty even when `deleted_old` is false and `old_delete_error` is present. Directory cleanup can fail after the old Group has already been unregistered; that error does not imply the old Group is still available.
+- Reset gives the replacement Group the title, topic, scopes, Actors with their private environment and images, automation rules and snippets, the messaging, delivery and terminal transcript settings, the backlog file of each scope, the capabilities enabled, blocked, removed or hidden for the Group, the help notes of the Actors it has, and the constraints in force with their dates. It MUST NOT copy messages, tasks, agent states, the rest of the brief, the preamble override, shared or role help, the notes of removed Actors, or links from constraints to messages of the deleted Group. If notes or constraints cannot be read, reset MUST fail and keep the old Group; damage to parts it does not copy MUST NOT stop it.
 - Reset MUST transfer only registry defaults that actually name the old Group, not claim every attached scope; rollback MUST restore only that transferred ownership before removing the replacement. Reset retains declared `extra.local_session_conversation.direct` and `source_ids` configuration so native direct reuse survives, while clearing other runtime/connector state and unknown nested fields.
 - Successful deletion MUST retire all Direct records and disposable catalogs owned by the deleted Group, preserve retired IDs, and release their relation quota. Reset uses the same deletion cleanup; it MUST NOT transfer those grants to the replacement Group.
 - Successful deletion MUST retire every Web Model conversation binding and pending pairing belonging to the deleted Group, without revoking the shared connector or other Groups’ authority. A failure that leaves the group registered and available MUST preserve its pre-delete connector authority.
@@ -4963,16 +5040,22 @@ allows the other eligible members to start, and does not change the saved
 members' configuration or `enabled` state. The field is absent when empty.
 
 `failed_actors` lists members left out because their own process certainly never
-came up. The others start as usual, and a member left out keeps its `enabled`
-state and waiting messages. It is absent when empty. `reason` is one of:
+came up, or was confirmed stopped before any work reached it. The others start
+as usual, and a member left out keeps its `enabled` state and waiting messages.
+It is absent when empty. `reason` is one of:
 
 - `command_not_found`: the member's program, or one it needs before it can
   start, is not installed or not where the launch looks.
-- `process_not_started`: the program is there, but no process was created for it.
-  The operating system refused the launch, or CCCC refused to start an OMP
-  terminal. CCCC refuses if it finds a conflicting `cccc` MCP entry, cannot
-  read the MCP configuration as JSON, or finds the conversation open in
-  another terminal.
+- `command_outdated`: a managed Claude Code, OpenCode or Pi launcher reported
+  a version below the required minimum before the member started.
+- `process_not_started`: the program is there, but its process was never
+  created, or CCCC confirmed that it stopped before the first delivery. The
+  operating system refused the launch, CCCC could not verify the required
+  version before launch, or CCCC refused to start an OMP terminal. CCCC refuses
+  the OMP launch if it finds a conflicting `cccc` MCP entry, cannot read the MCP
+  configuration as JSON, or finds the conversation open in another terminal.
+  CCCC also refuses a command it cannot launch as written, and stops Codex when
+  it does not confirm the sandbox the command names.
 - `cccc_setup_failed`: its CLI ran and refused the CCCC MCP entry, for example
   because it is not signed in.
 - `profile_missing`: its linked Profile no longer exists.
@@ -4989,9 +5072,11 @@ whole call. It then stops the members this call had started and leaves those
 already running; `rollback_failed` says that a stop did not succeed. When some
 member failed for a reason above and nobody started or was running, the call
 fails with `actors_not_started`: its message names each of those members and its
-reason, and `details.failed_actors` has the same list. A Group with nobody to
-start, for example with every member disabled or on a retired Runtime, still
-starts successfully.
+reason, and `details.failed_actors` has the same list. When the only such
+failure is a command CCCC refused before launch, the call fails with that
+refusal instead, with the Actor's ID in the message and `details.actor_id`. A
+Group with nobody to start, for example with every member disabled or on a
+retired Runtime, still starts successfully.
 
 `runtime_sessions_replaced` lists each Actor whose start during this call
 replaced a saved conversation, with the same fields and rule as
@@ -5052,7 +5137,7 @@ receive `permission_denied`.
 
 Args:
 ```ts
-{ group_id: string; include_unread?: boolean; include_manual_start?: boolean }
+{ group_id: string; include_unread?: boolean; include_manual_start?: boolean; include_terminal_runtime?: boolean }
 ```
 
 Result:
@@ -5067,6 +5152,15 @@ or `null` when no such refusal is known. Its values are the five
 This field describes a launch decision, not a provider failure. An existing
 owner may still be running with earlier settings. Listing members MUST NOT
 start a runtime or perform a new launch precheck.
+
+`runtime` describes the saved configuration. A running managed session reports
+its registered runtime in `effective_runtime` independently of the request flags.
+With `include_terminal_runtime: true`, a running primary PTY also reports
+`effective_runtime` from the launch record for this member. The field is
+omitted for a plain PTY by default or when that record cannot be matched.
+This option also shows the saved headless runner once its previous managed
+provider has exited, omitting that provider's runtime and mode.
+The Web member list requests this detail. The MCP member list does not.
 
 With `include_manual_start: true`, a row may include
 `runtime_manual_start_required: true` for an enabled, stopped, observable
@@ -5475,6 +5569,18 @@ and historical session data remain readable with their old Runtime and mode.
 linked Profile) or an observed retained session uses a retired Runtime.
 `running` remains the observed process state when available.
 
+When a launch refusal proves the member did not start and it remains stopped
+after rollback, `actor_start`, `actor_restart` and `actor_new_session` include
+that member in `error.details.failed_actors` using the same `{ actor_id, reason }`
+entry as `group_start`. This preserves the individual operation's error code,
+message and other details. A failed rollback takes precedence.
+
+An unsupported or unverifiable launcher version is not a failed attempt to
+resume a conversation. For managed Claude Code, OpenCode and Pi, a refusal
+at this check leaves a usable saved conversation eligible for the next start
+without incrementing its resume failure count. Existing resume pauses and
+conflicts with saved settings still apply.
+
 Start, Restart and New Session return `runtime_retired` before changing
 state when the selected launch configuration is retired. Start also refuses a
 still-retained retired owner. Existing Stop and the switch to an active Runtime
@@ -5523,16 +5629,15 @@ A managed Kilo Actor chooses its model and mode in Kilo's terminal. Its launch
 command MUST NOT contain `--model <value>`, `--model=<value>`, `-m <value>`,
 `--agent <value>` or `--agent=<value>`: `actor_start`, `actor_restart` and an
 `actor_runtime_switch` that starts the Actor at once fail with
-`kilo_terminal_options` before anything is stopped. `group_start` checks the
-commands of the Actors it would start before it starts or retries any of them;
-on a refusal it fails with the Actor's ID in the message and `details.actor_id`
-and starts none. An automatic wake refused for these options leaves deliveries
-pending with `retryable=true` and `reason_code="kilo_terminal_options"`.
-While that command would still be refused and no owner is running or
-recovering, daemon restore and background catch-up MUST NOT repeatedly
-claim the same work. Starting the member with a corrected command picks up
-the pending messages. External Kilo sessions, Chet and the Voice Secretary
-are not affected.
+`kilo_terminal_options` before anything is stopped. `group_start` leaves an
+Actor whose command is refused out, reports it in `failed_actors` as
+`process_not_started` and starts the others. An automatic wake refused for these
+options leaves deliveries pending with `retryable=true` and
+`reason_code="kilo_terminal_options"`. While that command would still be refused
+and no owner is running or recovering, daemon restore and background catch-up
+MUST NOT repeatedly claim the same work. Starting the member with a corrected
+command picks up the pending messages. External Kilo sessions, Chet and the
+Voice Secretary are not affected.
 
 On Windows, Kilo's official npm `kilo.cmd` entrypoint MUST be supported for both
 global and project-local installations. Actor and Analyst MUST use the same
@@ -5609,10 +5714,45 @@ Notes:
   spelling of `PATH` supplies the effective path that follows that directory.
 - Saving Runtime configuration does not itself replace a running session. `actor_start` remains idempotent while a registered session is running. An unrelated failed native resume receipt MUST NOT turn Start into Restart or alter a healthy managed or native surface. Resume retry MUST match the resolved Runtime and receipt transport, and apply only when stopped or explicitly restarting; a registered Claude workspace-trust recovery is the explicit pending-start exception. A surviving attached terminal MUST NOT make a disconnected managed registration count as running; Start MUST retry its cleanup and report any failure before launching a replacement. Stop/restart MUST retire registered ownership by Group/Actor identity independently of the saved Runtime; restart MUST NOT start a second backend after a reported cleanup failure. Lifecycle status MUST follow registered sessions until explicit restart applies the saved configuration.
 - Message delivery and its transport record MUST also follow the registered running surface. Saving ACP mode on a live native PTY MUST preserve native delivery until explicit restart or the next start; a live managed session continues managed delivery after saving native mode. A registered Claude workspace-trust prompt MUST remain pending recovery rather than becoming a native task-input surface, including after a saved Runtime edit.
-- A running surface keeps the Runtime and submit settings it launched with until a launch replaces it; saved values apply from that launch. A delivery records its outcome on the transport that claimed it, even if the owner changes first. When the claiming PTY is gone and the saved configuration pulls, work it never wrote returns as `unsubmitted` on that transport for the next pull, and work it may have written is recorded `ambiguous`.
+- A running surface keeps the Runtime and submit settings it launched with until a launch replaces it; saved values apply from that launch. A delivery records its outcome on the transport that claimed it, even if the owner changes first. When delivery switches to a saved pull configuration, work the previous transport never wrote returns as `unsubmitted` on that transport for the next pull, and work it may have written is recorded `ambiguous`. When a transport changes or its delivery worker stops, the worker MUST NOT overwrite a newer claim or outcome while handing back deferred work.
+- A saved Web Model (including Grok and Dots) MAY take pending work despite a retained managed registration only after a confirmed stop of that registered session generation for the same Actor generation. A disconnected or unobservable session, a pending confirmation, or a failed stop MUST NOT release work. This does not clear the registration or permit automatic replay of accepted or ambiguous deliveries.
 - A managed Actor's native terminal is an attachment, not its provider lifetime. Its exit MUST NOT mark a healthy provider stopped, even before terminal-exit reconciliation. If the provider later exits, CCCC MUST record only the provider exit and MUST NOT also report the detached viewer's exit as an Actor stop. Reconciliation MUST follow the registered owner rather than saved next-launch Runtime settings and MUST NOT detach a replacement terminal. Explicit `actor_start`, writable `term_attach` and message delivery MAY reopen the terminal against the same healthy managed session; status reads and passive viewer attachments MUST NOT start it. A stopped or disconnected provider MUST NOT be restarted by terminal attachment. Confirmed provider process absence alone MUST NOT invalidate a durable Claude conversation receipt; existing identity and transcript validation still govern resume.
-- A daemon-launched actor whose executable is directly identified as `codex` MUST use one daemon-owned Codex app-server thread and MUST attach Codex's writable native TUI to that exact thread. Unsupported subcommands, wrappers, or prompt tails fail explicitly instead of silently selecting another transport. The app-server and TUI MUST receive the same executable, supported user-supplied Codex global arguments, profile/model/provider configuration, and private environment. When the command does not specify web search, CCCC MUST apply its live search default to the app-server alone. The attached TUI uses the thread's search setting. CCCC-owned listener, MCP identity, approval, and sandbox settings remain host-controlled. For both Actors and Voice Analyst, execution-policy overrides MUST be applied to the app-server; the remote TUI MUST attach without approval, sandbox, or shell-environment policy overrides. Stop/start MUST validate the version-2 managed receipt for this runtime, workspace and effective Codex store. A supported model or reasoning change MUST resume the same thread and confirm the selection returned by `thread/resume` before delivery. Legacy Codex receipts MUST NOT be resumed. Before opening or reopening a managed Codex Actor's terminal, CCCC checks the associated app-server account without requesting a token refresh. Unless the provider explicitly requires no OpenAI authentication or reports a recognized account, the terminal starts with automatic input held. The check is bounded. Failure or an unknown result keeps the hold. The current terminal's idle root OSC 7501 report identifying Codex, or an explicit release by the user for that terminal generation, allows queued input. A subsequent account or login notification alone cannot release it. While an otherwise idle Actor awaits startup input its effective working state is `waiting`. A usable thread receipt does not establish terminal readiness. Without a separate session owner, a managed Codex terminal hold proven to have written no input for the current attempt is recorded as retryable non-submission for each affected source. An unknown result MUST NOT be treated as proof of non-submission.
+- A daemon-launched actor whose executable is directly identified as `codex` MUST use one daemon-owned Codex app-server thread and MUST attach Codex's writable native TUI to that exact thread. Unsupported subcommands, wrappers, or prompt tails fail explicitly instead of silently selecting another transport. The app-server and TUI MUST receive the same executable, supported user-supplied Codex global arguments, profile/model/provider configuration, and private environment. When the command does not specify web search, CCCC MUST apply its live search default to the app-server alone. The attached TUI uses the thread's search setting. CCCC-owned listener and MCP identity remain host-controlled, approvals are always off, and an Actor's sandbox follows the limits described below. For both Actors and Voice Analyst, execution-policy overrides MUST be applied to the app-server; the remote TUI MUST attach without approval, sandbox, or shell-environment policy overrides. Stop/start MUST validate the version-2 managed receipt for this runtime, workspace and effective Codex store. A supported model or reasoning change MUST resume the same thread and confirm the selection returned by `thread/resume` before delivery. Legacy Codex receipts MUST NOT be resumed. Before opening or reopening a managed Codex Actor's terminal, CCCC checks the associated app-server account without requesting a token refresh. Unless the provider explicitly requires no OpenAI authentication or reports a recognized account, the terminal starts with automatic input held. The check is bounded. Failure or an unknown result keeps the hold. The current terminal's idle root OSC 7501 report identifying Codex, or an explicit release by the user for that terminal generation, allows queued input. A subsequent account or login notification alone cannot release it. While an otherwise idle Actor awaits startup input its effective working state is `waiting`. A usable thread receipt does not establish terminal readiness. Without a separate session owner, a managed Codex terminal hold proven to have written no input for the current attempt is recorded as retryable non-submission for each affected source. An unknown result MUST NOT be treated as proof of non-submission.
+- An Actor's own command MAY limit its access. For Codex, `--sandbox`, `-s` or
+  `sandbox_mode` with `read-only` or `workspace-write` MUST replace CCCC's
+  full-access default, also beside the option that skips approvals, and
+  `shell_environment_policy` settings MUST follow CCCC's own. Approvals stay
+  `never`; CCCC approves in advance only `cccc` tools that neither write a
+  project file nor run a program. Before the first delivery, the `thread/start`
+  or `thread/resume` result MUST report that sandbox; otherwise CCCC stops the
+  app-server. These settings are not part of the conversation's identity, so a
+  change resumes the same thread. Chet and the Voice Secretary keep their own
+  policy.
+- A limit CCCC cannot keep fails with `command_limit_unsupported` and MUST NOT
+  start with wider access. CCCC finds these in the command, before anything is
+  stopped: `details.reason` is `codex_approval` for an approval setting other
+  than `never`, `codex_sandbox` for a missing or misspelled sandbox, two
+  different ones or `default_permissions`, and `claude_mode` for
+  `--permission-prompts`, `--restricted` or a `--permission-mode` other than
+  `bypassPermissions`. `details.option` names the option and is empty for
+  `codex_sandbox`. `actor_add`, `actor_update` and `actor_profile_upsert` also
+  refuse them in a new or changed command; one saved earlier allows every other
+  change. A refused `actor_restart` of a running Actor sets
+  `details.still_running=true`: it keeps the access it started with. `group_start`
+  and an automatic wake treat the refusal like `kilo_terminal_options`, with
+  `reason_code="command_limit_unsupported"` on the waiting messages.
+- `details.reason` is `codex_unconfirmed` when Codex opened the conversation
+  without reporting the sandbox in `details.option`. Only the launch can find
+  this, after the checks above. A restart then follows the usual rollback, so
+  this error does not say whether the Actor is running.
 - A daemon-launched `pi` Actor MUST use the official Pi JSONL RPC surface, with derived `runner=headless`, `runtime_state_source=managed_session` and default Runtime mode; no new RPC mode or native terminal attachment is implied. The resolved executable MUST report Pi 1.1.0 or newer. CCCC owns working directory, session identity, instructions and session-local CCCC MCP registration. Host lookup/initialization/status MUST NOT send a synthetic model prompt. A `prompt` response is command disposition, not task completion: `started` may admit its exact owner; `queued` or `handled` MUST NOT be mistaken for that owner's model result. Completion MUST follow `agent_settled` and its aborted/error outcome rather than `agent_end`; full final messages and streamed deltas MUST belong to the same generation and turn. Unknown admission or lost output MUST NOT be replayed automatically. Cancellation MUST fence the owned turn, clear pending provider input before `abort`, and await settlement before assigning a replacement turn. Pi may acknowledge abort while a preflight is still pending. Unless official `started` disposition or the exact live user record proved provider execution before abort, the session MUST invalidate and its owner MUST stop the process; dialog admission alone MUST NOT justify warm reuse. The attempted receipt remains and no replacement turn may enter that unresolved process. Pi's uncorrelated `steer` MUST NOT be advertised as safe exact-turn steering. On stop/start a Pi Actor MUST verify the same idle session, file and provider home, including effective `PI_CODING_AGENT_DIR`, `HOME` and `USERPROFILE` selectors. Explicit member values take precedence over inherited values. The automatic resume rules below apply to Actors. Failed resume requires an explicit retry or New session. Session-local MCP registration MUST reject a conflicting global/project `cccc` entry or another server name aliasing CCCC's tool prefix without overwriting user configuration. Native permissions and other configured MCP connections remain provider-owned; task-tool restriction is not a filesystem or complete MCP sandbox.
+- For a managed Pi Actor's Send or Request reply, a matching `prompt` response
+  with boolean `success:false`, an error string and no data, received as the
+  first frame before admission or cancellation, confirms preflight refusal.
+  With no earlier uncertain attempt, delivery records `failed`, `retryable:false`
+  and `reason_code:"pi_prompt_rejected"`. Only explicit delivery may retry it.
+  The diagnostic excludes the provider's error text. Mail, notices, `queued`,
+  `handled`, an interrupted response and a lost response do not qualify.
 - For Chet on Pi only, CCCC MUST send the original prompt unchanged. If
   it starts with `/` and Pi has already replied `started` to that prompt,
   the first user `message_start` MAY carry expanded text. To admit a
@@ -5769,7 +5909,7 @@ Notes:
   managed `agent` subcommand. Grok's structured provider events are the
   authority for input admission.
 - The Grok ACP observer MUST associate live `_meta.promptId` activity with its local turn and consume matching durable `turn_completed` updates, including `_x.ai/session/update`, for both controlled and native turns. A `send_now` cancellation MUST settle the old turn before the next native input is associated; a delayed prompt RPC response or duplicate terminal MUST NOT settle the new turn or consume its sources. A turn ending before prompt-bearing activity MAY use the persisted session-scoped event sequence following its user record as its completion boundary, never wall-clock timing. Replay records MUST NOT admit controlled or native input. Uncorrelated `prompt_complete` notifications remain non-authoritative. OpenCode and Kilo use their ordered backend event stream as described below.
-- Native-input ownership MUST follow the exact registered payload and live same-session evidence, independently of unmatched earlier registrations. A missing echo MUST NOT prevent a later confirmed input from owning its progress and completion. Identical payloads retain registration order. Unmatched inputs remain unconfirmed; matching a later input MUST NOT complete, discard or replay them. When matching fragmented echoes, completion of one input MUST clear other partial candidates so an unrelated later suffix cannot claim stale input. This applies to ACP native echoes and Claude transcript admission. Grok may wrap an in-progress native interjection in its fixed user-query envelope; only its explicitly marked interjection echo may have that complete envelope removed before exact payload matching. Other provider text, replay and generation fences remain unchanged.
+- Native-input ownership MUST follow the exact registered payload and live same-session evidence, independently of unmatched earlier registrations. A missing echo MUST NOT prevent a later confirmed input from owning its progress and completion. Identical payloads retain registration order. Unmatched inputs remain unconfirmed; matching a later input MUST NOT complete, discard or replay them. When matching fragmented echoes, completion of one input MUST clear other partial candidates so an unrelated later suffix cannot claim stale input. This applies to ACP native echoes and Claude transcript admission. Grok may wrap an in-progress native interjection in its fixed user-query envelope; only its explicitly marked interjection echo may have that complete envelope removed before exact payload matching. Claude Code may record a text pasted into its terminal between two `pasted_content` tags with one ID; when the exact payload does not match, one such complete envelope may be removed. It records an input it takes into the running turn as a `queued_command` attachment instead of a user message; that attachment confirms a registered input only while a turn is running and only if Claude queued it no earlier than the registration, and the input then shares that turn's result. Other provider text, replay and generation fences remain unchanged.
 - A correlated Codex `turn/start` may defer events until its response establishes turn ownership. If that request's response owner times out or is cancelled before admission is resolved, the managed connection MUST report an explicit disconnect instead of indefinitely retaining that event barrier. The possibly accepted input MUST NOT be replayed or attributed by guesswork. An ordinary read timeout MUST NOT disconnect an otherwise healthy session or block its events.
 - Grok ACP initialization MUST advertise `clientCapabilities._meta["x.ai/userMessageEcho"]=true`, and new/load session requests MUST bind `_meta.clientUserMessageEcho=true` because the leader shares initialization across clients. Current Grok persists user input even when its live echo is disabled; persistence alone does not admit the controlled prompt. Both new and resumed managed sessions need this opt-in so correlated progress can flow before the prompt completion RPC, without increasing or bypassing the bounded admission buffer.
 - A daemon-launched `opencode` Actor MUST use official OpenCode V2 2.1.4 or newer and one CCCC-owned authenticated loopback `serve --stdio` backend. Its native `--server --session` TUI MUST share that exact session. Actor/Analyst/Secretary MCP identity MUST be injected into this backend's inline configuration, without changing user/global configuration. CCCC input MUST use the public durable HTTP prompt endpoint of that session, including while the TUI starts; the server MUST generate its ordered message ID. The observer MUST receive `server.connected` before admission and use one ordered `/api/event` stream to associate consumed inbox IDs, assistant steps, MCP results and terminal execution outcomes. Event-stream connection and readiness MUST have bounded startup waits. Prompt admission and an individual tool step MUST NOT imply successful completion. Queued native inputs MUST remain separate from preceding answers. Delivery-mode changes MUST be applied before associating consumed input: steering joins the current turn rather than completing it. Cancellation of a durably admitted CCCC inbox item that holds its own turn MUST settle that exact turn as cancelled and release controlled ownership, even if no model step began. For a private Chet input, withdrawal before consumption is recorded as not run by its inbox ID, without settling or cancelling any other turn. Completed text snapshots MUST survive terminal execution events without an empty placeholder replacing them. Duplicate/stale events MUST NOT finish a newer turn. Losing or failing to decode this volatile stream MUST invalidate the owner without replaying uncertain input. A failed, malformed or cancelled prompt-admission request MUST likewise invalidate its unresolved owner instead of leaving later work indefinitely busy or replaying uncertain input. Encoded SSE lines MUST be bounded to 16 MiB, including framing, across HTTP fragmentation/coalescing. Native model/agent selections remain authoritative for subsequent input; an explicit command model is the launch override. Stop/start MUST reload only a matching `opencode_http_v2` managed receipt. A retained V1 ACP receipt MUST NOT be silently converted to a new V2 session or deleted; migration or New session is explicit. V2's session-wide interrupt is not a fenced exact-turn operation and MUST NOT be substituted for one; native TUI interruption and generation-owned process Stop remain available. Permission replies MUST be request-scoped `once`, never a persistent provider approval.
@@ -5996,6 +6136,29 @@ Notes:
 - Unmanaged native PTY Actors, including Antigravity in its default TUI mode, retain the shared best-effort input-mode wait and automatic submission path. Startup context MUST accompany the first task in one submission. Starting an idle Actor MUST NOT submit a model prompt. The `runtime_startup_input` gate described above applies to every new Antigravity primary PTY, even after first-run onboarding. Native login and trust setup must be completed before delivery. Paste mode alone does not prove that setup is complete. PTY handoff evidence is not a provider receipt. Custom terminal programs retain their separate preamble submission contract.
 - Instruction-file notice. For each Actor it delivers to, the daemon keeps a content digest of every regular file named `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md`, `CLAUDE.local.md` or `.claude/CLAUDE.md` in the session's workspace and each directory above it, one record per Actor generation, session and canonical workspace. It records before launch for daemon-launched PTY and headless sessions; when a native session joins a Group; when a Web member's effective workspace changes; at daemon start for registered running sessions; and otherwise at the first delivery. After a recorded file changed, appeared or was removed, the next delivery that has room for it MUST carry one line asking the agent to check the current project instructions. A delivery that carries the message text names the changed paths (relative to the workspace when inside it); the Claude Monitor notice uses a short form, which names a single file with a short path and otherwise only gives the number of changed files. The line MUST NOT include file contents or claim an instruction precedence. A known local transport limit (the Claude Monitor budget, Codex's command-line limit) MUST NOT reject a message because of the line: where it does not fit, the delivery goes without it and the change stays pending. Providers' own input limits are outside this guarantee. A change counts as notified only when the delivery carrying it is accepted at that transport's existing confirmation point (PTY submission, headless, native or Web acceptance, a Dots or Grok claim after its outer state commit); a rejected, ambiguous or unconfirmed delivery leaves it pending, and history reads MUST NOT consume it. Acceptance does not prove the model read the line. For a local native Actor, the session identity is the local source and its registration revision. When a delivery carrying the notice is accepted, the daemon uses the file states observed for that notice to advance other workspace records for the same Group, Actor generation and registration. It advances only the reported paths those workspaces would check, without rereading the other workspaces. A target that is not a regular file counts as absent and is skipped once identified as such, before it is opened. If a candidate regular file cannot be read for another reason, that delivery carries no line and the record does not advance. Records live in daemon memory, so a daemon restart clears them and changes made while the daemon was stopped are not reported. A Web member is tracked per member and workspace; a new provider conversation does not reset its record.
 - Team-rules notice. When a committed `context_sync` changes the coordination brief's `constraints` (using the values before and after the batch, with an absent list treated as empty), the daemon advances that Group's rules generation in memory, before it appends the `context.sync` event, so a failed append does not hide a committed change. Writing the same list again does not advance the generation. For local native sessions it records the generation a session starts with where it records the instruction-file baseline (when the session joins a Group, when its receiver attaches, at daemon start) and otherwise at the first delivery; a change made before that record is not reported. One record is kept per Group and Actor, for one local native registration at a time: a new local registration revision or a recreated Actor starts its own record, while a change of working directory within the same registration keeps it. For daemon-launched PTY, managed and ACP members, monitoring starts at launch registration or when the daemon takes over a retained member. After a later change, the next delivery to a monitored session that has room for it MUST carry one line saying that the team rules changed and pointing to `cccc_coordination` with `action` `get` and that Group's `group_id`; the line MUST NOT quote the rules. It follows any instruction-file line for local native sessions and ordinary PTYs. For managed and ACP members, the daemon adds the rules line before the owner appends any instruction-file line. It MUST NOT displace that line, and in a Claude Monitor notice it MUST NOT turn a message that arrives whole into a preview; where it does not fit, the change stays pending. It counts as notified only when the delivery carrying it is accepted, as for the instruction-file line, and acceptance does not prove the model read it. Reusing an earlier owner operation does not count for a new change. If a user forces a retry of an ambiguous delivery after that operation was reclaimed, a managed runtime may return its earlier success without receiving the new input. A notice on that retry can then count without reaching the runtime. The notice does not wake a member or interrupt current work. Remote native sessions and Web models do not carry it. Generations and records live in daemon memory: a daemon restart clears them, and a change not yet notified before the restart is not reported.
+- Foreman reminder. A direct user message to the Group's foreman may carry
+  one reminder about recording lasting preferences. This changes neither the
+  ledger message nor delivery obligations. It must not displace existing
+  notices or cause a new delivery. Skip forwarded messages and assistant
+  replies. A tool version alone does not establish support.
+  - The daemon learns support from existing, successful MCP reads of the
+    catalog, Context, tasks, Inbox or history. Match the Group, Actor and
+    launch or validated local native registration. Keep this hint only in
+    memory. It grants no authority. A daemon restart loses the evidence
+    until a supporting MCP reads again. Do not add it to message data.
+  - Include the reminder only on a fresh submission. Omit it for unknown
+    support, conflicting process observations or insufficient space.
+    Retrying an admitted delivery MUST resolve to that delivery, even
+    when the renderer would now choose different notices.
+  - For native Claude, keep the Monitor record and preview intact. A handoff
+    can supply the reminder in `delivery_text` once, on the first exact self-read
+    if its MCP reports support. Reconnecting a newer MCP does not turn an
+    already read message into a new delivery. Match the full event ID, Group, Actor generation
+    and native session. A list or administrator read cannot consume this
+    opportunity. A read racing the handoff receipt counts. The receipt does
+    not rearm it. Discard unaccepted handoffs. Pending reads are bounded
+    and volatile. Restart, session replacement, eviction or a lost response
+    can lose the reminder. Read and delivery status are unchanged.
 - For a native Copilot PTY launched directly with `copilot`, CCCC MUST supply a process-scoped `--additional-mcp-config` for its own `cccc` server after any user-provided settings and before the argument separator. The entry MUST carry the launch's CCCC Home, Group and Actor identity without copying other Actor environment values into the command line. This launch path MUST leave the user's Copilot MCP registration and saved launch command unchanged. Copilot CLI 1.0.115 merges different server names and uses the last configuration for a repeated name. Wrapper commands supply their own setup. Explicit `cccc setup --runtime copilot` MAY register a user-level server for sessions started outside CCCC.
 - Antigravity TUI Actor startup and native CLI setup MUST use native `agy mcp add` and verify the effective CCCC MCP configuration before launch. A conflicting project `.agents/mcp_config.json` entry or malformed configuration MUST fail without being overwritten. Global setup MUST preserve unrelated servers and serialize updates across instances. Its `cccc mcp` entry MUST resolve via the owning Actor launcher on PATH and inherit instance/Actor identity rather than pinning it in shared configuration. The complete startup prompt remains attached to the first task; a bounded, cancellable settling interval before the first payload addresses the observed early paste-mode initialization window. Later deliveries MAY include a conditional bootstrap reminder. Neither pacing nor that reminder changes PTY handoff evidence into a provider receipt.
 - Antigravity native PTY launch MUST pass session-only `--settings '{"showFeedbackSurvey":false}'` when the launch executable basename is `agy` (covering both default and persisted commands) and arguments before `--` do not already include `--settings` or `--settings=`, targeting the verified AGY CLI baseline (`1.5.17`) so its periodic rating overlay does not consume terminal input. CCCC itself MUST NOT create or modify `~/.gemini/antigravity-cli/settings.json` or `~/.gemini/antigravity-cli/cache/onboarding.json` as part of startup preparation or `cccc setup --runtime antigravity`. agy manages its own settings and onboarding files during launch and native sign-in. Because AGY evaluates repeated `--settings` flags last-wins, commands that already pass `--settings` or `--settings=` — as well as non-`agy` wrapper executables — MUST be left unchanged and documented as such. Survey suppression is independent of the startup input gate. CCCC does not send a keystroke to dismiss the survey or automatically replay accepted input.
@@ -6270,13 +6433,13 @@ Notes:
   be used. A stopped Actor that follows the Group's active scope needs none
   yet. A Profile target requires the caller to be allowed to link that Profile.
 - For a managed target with `start: true`, check the effective target before
-  releasing the existing owner. Use the target Profile's private values.
-  When leaving a Profile or native session for a custom command, omit any
-  stored private values that the switch will clear. A known resume conflict
-  returns `resume_settings_changed` as described below. The Kilo and Claude
-  command checks return `kilo_terminal_options` and `invalid_args`,
-  respectively. These refusals leave the existing owner and binding intact.
-  With `start: false` the checks apply at the next start.
+  releasing the existing owner. Use the target Profile's private values. When
+  leaving a Profile or native session for a custom command, omit any stored
+  private values that the switch will clear. A known resume conflict returns
+  `resume_settings_changed` as described below. The Kilo, Claude and Codex
+  command checks return `kilo_terminal_options`, `invalid_args` or
+  `command_limit_unsupported`. These refusals leave the existing owner and
+  binding intact. With `start: false` the checks apply at the next start.
 - Order: the daemon holds new delivery to the Actor, stops every managed owner
   registered for it and confirms each stopped, settles its handoffs, then
   commits the new binding and a pending switch record in one Group write. A
@@ -6444,7 +6607,14 @@ back selects the conversation the Actor left there. A subsequent successful
   unmanaged TUI sessions, Chet, or the Voice Secretary. The exception for
   empty, never-attempted sessions still applies. A native ACP receipt for
   which no prompt was attempted does not block new settings. For Pi this
-  also requires that the provider has not created the session file.
+  also requires that the provider has not created the session file. The
+  first attempt is recorded before writing to Pi. Only an explicit prompt
+  preflight refusal in the first frame may undo that mark, and only in a
+  newly created Actor session with the same unchanged receipt and no
+  session file before or after the submission. A prior attempt, an existing
+  conversation or an uncertain outcome MUST retain the mark. This session
+  rule also applies to a refused first Mail or notice without changing its
+  delivery or retry rules.
   `CCCC_RUNTIME_RESUME=0` disables automatic resume.
 
 **Launch decision.** Before stopping a running member, retiring a confirmation
@@ -7661,6 +7831,8 @@ avatar recorded with it; any other message under that `client_id` fails with
 `idempotency_conflict`. The lookup requires every stored record to read as a
 complete event (see `user_reply_requests`), and a lookup that cannot complete
 fails with `idempotency_unavailable` instead of creating a second question.
+For a question with source files, see the `send_files` rules for replaying
+the original upload.
 
 `send` and `request_reply` preflight the concrete runtime audience, append the
 message, and then attempt prompt delivery. `mail` appends only; it MUST NOT wake,
@@ -7940,7 +8112,13 @@ Args:
   group_id: string
   dst_group_id?: string         // another local Group; omitted means same-Group send
   paths: string[]               // absolute, or relative to the caller's effective workspace
-  text?: string                 // defaults to a compact file notice
+  text?: string                 // context with a question, otherwise defaults to a file notice
+  question?: {                  // same inputs as send, local member to user only
+    v: 1
+    prompt: string
+    options?: { label: string; consequence?: string }[]
+    recommended?: { option_id: "A" | "B" | "C" | "D"; reason: string }
+  }
   by?: string
   to?: string[]
   message_mode: "send" | "request_reply" | "mail"
@@ -7959,6 +8137,12 @@ as the message path, even if a file in `paths` is inside a nested project.
 The message follows the scope rules for `send`. A cross-Group file message
 does not carry that path to the destination.
 
+A local member MAY include a `question` under the same rules as `send`.
+The daemon MUST check the question, sender, audience, mode and retry key
+before reading the source files. The question supplies the message text
+even when no context was given. The question and its attachments share
+one event and one request for an answer.
+
 Every file in `paths` MUST resolve to a regular file beneath the authenticated
 caller's effective workspace, using the same projection as local tools. A
 running managed caller MAY send from its own verified launch root after
@@ -7967,9 +8151,14 @@ attribution. This exception MUST NOT expand another caller's root or
 destination-only scope validation.
 All paths are validated and read before any message is appended. The resulting
 event uses the selected `message_mode` recipient, permission, and delivery rules.
-If `client_id` already identifies an accepted message, the daemon MUST return
-that message before reading or storing new source content. After source paths
-have been validated and read, deterministic normal-send validation (including
+For a question, compare the normalized message as for `send`, using the
+original nonempty attachment list in place of `paths`. A different question,
+context or workspace, or a previous message without files, conflicts. A retry
+returns the original event even if a source file changed or disappeared.
+Use a new `client_id` to send different files.
+For other file sends, if `client_id` already identifies an accepted message,
+the daemon MUST return that message before reading or storing new source content.
+After source paths have been validated and read, deterministic normal-send validation (including
 message mode, recipients, and required peer insight) MUST succeed before any new
 blob is stored. A request rejected by that preflight MUST NOT add a blob or
 ledger event.
@@ -7988,6 +8177,13 @@ new send, the daemon resolves each path, links included, and rejects a file
 outside that workspace before storing anything; any path that fails either
 check sends nothing. An accepted retry returns its receipt without rereading
 the files.
+
+For a question, the MCP entry point is `cccc_message_send` with
+`question_files`, an array of 1–10 paths. The tool also accepts one path
+as a string and treats null or an empty array as absent. It requires the same file access
+and path checks as `cccc_file_send`, uses `send_files` and returns the usual
+`cccc_message_send` receipt. The MCP `cccc_file_send` tool itself does not
+accept a question. A remote native session cannot transfer local files.
 
 Result:
 ```ts
@@ -8075,7 +8271,7 @@ under the same key does not send the edit. Use a new key for a new reply.
 It does not change the rules for a stored Connect message or for a `send`
 request that supplies `reply_to`.
 
-`reply`, `send_files`, `send_cross_group` and `connect_send` reject a non-null
+`reply`, cross-Group `send_files`, `send_cross_group` and `connect_send` reject a non-null
 `question` before any write. The user answers a question with
 `reply_request_answer`. For an authenticated unattended Chet answer, `reply`
 accepts `group_id`, `reply_to`, `client_id` and `answer`, using Send and the
@@ -8592,12 +8788,13 @@ using the CCCS contract. `claimed` precedes external I/O; `accepted`, `failed`,
 `ambiguous` or `withdrawn` records the outcome. A transport queue accepting a payload is
 an accepted handoff; it is not a claim that the model understood it. Automatic
 retry is forbidden after `accepted`, `ambiguous` or `withdrawn`. A `failed`
-record with `retryable=false` has used up its automatic retries: automatic
-delivery MUST NOT start it again, and `message_deliver` MAY retry it. An obsolete
+record with `retryable=false` permits no further automatic retries.
+Only an explicit `message_deliver` MAY retry it. An obsolete
 notice is withdrawn only when its owner can establish that no external submission
 occurred; a stranded claim without that evidence remains ambiguous. Concurrent
-claimants treat `claimed` as in-progress. Daemon startup settles claims stranded by the prior
-daemon process to `ambiguous` before attempting runtime recovery.
+claimants treat `claimed` as in-progress. At startup the daemon uses a verified
+retained result, including a confirmed Pi refusal, or waits for a pending owner
+operation. Other stranded claims become `ambiguous` before runtime recovery.
 Automatic catch-up for a Foreman-only Send or an undirected Foreman-only
 notification follows the closure rule in CCCS §6.5, including rechecking the
 receipt when claiming a source. For a Send closed by another member,
@@ -8906,7 +9103,7 @@ Args:
   by?: string
   mode?: "all" | "send" | "request_reply" | "mail"
   query?: string // case-insensitive; every whitespace-separated word must occur in the message's visible text, as in ledger_search; quoted originals are not searched
-  sender?: string // only messages from this Actor ID or "user"
+  sender?: string // only messages from this Actor ID, "user" or "svc:chet"
   before_event_id?: string
   event_id?: string // exact visible message/notice; exclusive with filters/pagination
   with_obligation_status?: boolean // include recipient status for an exact chat.message
@@ -8926,13 +9123,16 @@ Result:
 ```
 
 Results are newest-first, limited to the actor's current generation, and MUST
-contain only messages sent by or addressed to that actor. An agent caller MUST
-name itself in `actor_id`: the Foreman's access to a member's Mail does not extend
-to history, so this operation does not show one agent what another sent only to
-the user. It is a boundary of this operation, not of the machine: agents running
-as one OS user can reach the ledger file, and a terminal transcript may show what
-a runtime rendered. The operation is read-only and MUST NOT append `mail.read` or
-mutate any delivery state.
+contain only messages sent by or addressed to that actor, with one exception for
+`actor_id="user"`. Chet reads as `user` but signs as `svc:chet`, so the history of
+`user` also holds the messages with this Group's current Chet provenance and every
+recorded Chet answer, including one in copied history. This follows `actor_id`,
+not `by`. An agent caller MUST name itself in `actor_id`: the Foreman's access to
+a member's Mail does not extend to history, so this operation does not show one
+agent what another sent only to the user. It is a boundary of this operation, not
+of the machine: agents running as one OS user can reach the ledger file, and a
+terminal transcript may show what a runtime rendered. The operation is read-only
+and MUST NOT append `mail.read` or mutate any delivery state.
 
 With `event_id`, return exactly that visible `chat.message` or targeted
 `system.notify` from the Actor's current generation, with complete rendered
@@ -8944,15 +9144,16 @@ marker. Lists, searches and unsuccessful reads do not satisfy it. This in-memory
 frequency record changes no delivery evidence, claim, acknowledgement or Mail
 cursor. A lost response can consume this recovery opportunity; existing periodic
 and compaction recovery still apply.
-Use the same visibility rules as delivery; unknown, invisible and prior-generation
-IDs all return `event_not_found`. An `event_id` of 8 to 31 lowercase hexadecimal
-characters that matches no event exactly is a short ID, such as the
-`(reply:<id>)` hint: it resolves to the one event the Actor can read in its
-current generation whose ID starts with it. When several such events match, the
-read fails with `event_id_ambiguous`, naming only those events; events the
-Actor cannot read never match. Exact reads cannot be combined with `mode`,
-`query`, `sender`, `before_event_id` or `limit`. They remain non-consuming and
-do not acknowledge execution, create a delivery or replay a handoff.
+For chat messages, exact reads use the same visibility as the list above. Unknown,
+invisible and prior-generation IDs all return `event_not_found`. An `event_id` of
+8 to 31 lowercase hexadecimal characters that matches no event exactly is a short
+ID, such as the `(reply:<id>)` hint: it resolves to the one event the Actor can
+read in its current generation whose ID starts with it. When several such events
+match, the read fails with `event_id_ambiguous`, naming only those events;
+events the Actor cannot read never match. Exact reads cannot be combined with
+`mode`, `query`, `sender`, `before_event_id` or `limit`. They remain
+non-consuming and do not acknowledge execution, create a delivery or replay a
+handoff.
 
 An exact visible chat read with `with_obligation_status: true` includes
 `obligation_status` as defined by `ledger_statuses`. For an Agent reading a
@@ -9018,6 +9219,14 @@ Result:
       updated_by: string
       updated_at: string
     }
+    constraints_rev: number
+    constraint_meta: Array<{
+      id: string
+      recorded_by?: string
+      recorded_at?: string
+      source_at?: string
+      replaces?: { id: string, date?: string }
+    }>
     tasks?: Array<Record<string, unknown>>
   }
   agent_states: Array<{
@@ -9063,6 +9272,26 @@ Result:
 ```
 
 Notes:
+- Keep `coordination.brief.constraints` as an ordered list of strings.
+  `coordination.constraint_meta[i]` describes string `i` in the same snapshot.
+  An absent list has zero entries. The revision remains present even when
+  there are no entries. All details, pages and read purposes use the same
+  alignment. Never match metadata to an entry in a different snapshot.
+- `recorded_by` identifies the writer. `recorded_at` is the daemon's UTC time
+  of recording. `source_at` is the UTC time of the originating user message.
+  Use RFC 3339 for timestamps. Display the source time when available, otherwise
+  the recording time, in the reader's time zone. For a replacement,
+  `replaces.date` follows the same rule for the previous entry. Omit unknown
+  dates and authors. The brief's `updated_at` cannot date an individual entry.
+- Only a writable, authorized Web view of the user's original message may
+  receive `coordination.constraint_sources` as a map from current constraint
+  ID to full message ID. Several entries may point to one message. Omit entries
+  whose message cannot be shown. The service MUST select the projection using
+  the current Web principal. Neither an untrusted flag nor `by="user"` alone
+  can request this mapping. Omit it from ordinary Context and MCP responses,
+  assistant inputs, read-only views, shared events and Group copies.
+  Revocation or replacement removes the old association on refresh. Losing
+  access to a source does not remove the shared requirement.
 - Task objects returned in `coordination.tasks`, `board`, or `task_list` include `task_type`.
 - In every detail and paging mode, `agent_states` MUST include only states for
   Actors still in the Group's Actor list. Disabled or stopped Actors remain
@@ -9116,7 +9345,7 @@ Notes:
     ordered attention lists. The attention rows omit `notes` and `outcome`.
 - MCP convenience tools MUST preserve their focused response contracts instead of
   exposing this complete snapshot: `cccc_coordination(action="get")` returns only
-  `version`, `coordination` (the brief, without the task list), `attention`
+  `version`, `coordination` (the brief, constraint revision and entry metadata), `attention`
   (each list as at most 10 of the `cccc_task` summary rows, see
   `task_list`, plus `<list>_total` when the list is longer) and `tasks_summary`, while
   `cccc_agent_state(action="get")` returns only `version` plus the selected
@@ -9126,6 +9355,21 @@ Notes:
   A missing state stays absent even if a differently cased ID has a state.
   Coordination attention lists only open
   tasks, and `tasks_summary` counts every status, archived included.
+- For `cccc_bootstrap.recovery.coordination_brief`, reserve 2,048 UTF-8 bytes
+  for the constraint block independently of the task and Actor state previews.
+  It may also use space left in the existing recovery budget. Measure the
+  compact JSON including dates, guidance and any omission notice. Select
+  complete entries in their original order. When the next entry cannot fit,
+  show the omitted count and the full-read pointer. Never cut a requirement
+  in the middle. Keep `constraints` a string array. Optional
+  `constraint_dates` supplies a timestamp or null for each displayed
+  requirement, excluding the omission notice.
+- When constraints are present, a member’s bootstrap and coordination reads include `constraint_guidance` in the
+  object containing the list. It explains scope, the priority of later user
+  instructions and when to mention a change in a regular update. Recovery
+  is a preview.
+  Read `cccc_coordination(action="get")` before editing. The delivery rules
+  for existing team-rules notices remain unchanged.
 - The bounded `cccc_bootstrap.recovery.task_slice` is a preview. Among active
   assignments it favors work without a recorded wait or open dependency, then
   the member's current task and work in progress. Direct handoffs and other
@@ -9189,6 +9433,7 @@ Result:
   dry_run: boolean
   changes: Array<Record<string, unknown>>
   version: string
+  constraints_rev?: number
   task_revisions?: Record<string, number>
   still_open?: {
     parent: { id: string; assignee: string | null; waiting_on: string } | null
@@ -9197,6 +9442,21 @@ Result:
   }
 }
 ```
+
+A successful constraint write returns the final constraint revision for
+the batch. Dry runs omit this field. Addition requires the current list revision. A whole-list edit checks
+that revision when supplied. Replacement and removal of a single
+entry require that entry's current ID. The optional `if_version` separately
+guards the entire Context. See Context Ops §3.1
+for source eligibility, revision checks, undo and conflict handling.
+
+MCP `cccc_coordination` maps `keep` and `drop` to
+`coordination.constraint.keep` and `coordination.constraint.drop`.
+Both actions are for the Group's foreman and require the user's
+`event_id`. `keep` takes `text` and either `constraints_rev` to add or
+`replaces` to replace. `drop` takes `constraint_id`. The
+`update_brief` action accepts `constraints_rev` when replacing the list.
+The existing rights of callers editing unrelated fields remain unchanged.
 
 MCP `cccc_task` requests `still_open` when an Actor uses `move` or `update` with
 `status="done"`. The daemon returns it only for an actual transition to done
@@ -9373,12 +9633,12 @@ Notes:
   dispatch, including when forwarding to a remote Hub.
 - For MCP task lists, a null or blank `task_id` counts as omitted and list filters
   remain in effect; a non-string, non-null value fails with `invalid_args`.
-- A nonblank `query` matches a case-insensitive substring of the task ID, title,
-  outcome, notes, assignee, priority, handoff target or the text of any one
-  checklist item, including completed items. Trim the query and lowercase both
-  strings for comparison. Item IDs and statuses are excluded. A match cannot
-  span separate items. Each task is listed at most once regardless of how many
-  fields or items match.
+- Split `query` on whitespace. Each term must occur as a substring of the task ID,
+  title, outcome, notes, assignee, priority, handoff target or the text of a
+  checklist item, including completed items. Lowercase both sides for comparison.
+  Terms may match different fields or items of the same task in any order. A
+  single term cannot span fields or items. Item IDs and statuses are excluded.
+  A blank query does not filter tasks. Each matching task is listed at most once.
 - Filters are applied before pagination. Planned tasks sort newest-created first;
   other columns sort most-recently-updated first, with numeric task id as a stable
   tie-breaker.
@@ -9938,6 +10198,11 @@ Notes:
 - `term_resize` MUST be sent over a separate daemon connection (the PTY stream is not NDJSON).
 - `term_attach` returns `not_pty_actor` when the actor is not effectively running on the PTY runner. An Actor's own PTY stays reachable, running or kept after it exited, until a launch replaces it, whatever Runtime was saved since.
 - Control mode MAY recreate a missing native terminal for an already-running managed Actor whose current owner exposes a native terminal, without replacing its provider. Viewer mode only attaches to an existing terminal; it MUST NOT launch one. Neither mode starts a stopped provider.
+- Saving a headless runner for the next launch does not disconnect a running
+  managed session's PTY. Terminal attachment and terminal operations with
+  explicit `by: "user"` follow that session's actual surface. The Web port
+  requests this for transcript reads only where terminal viewing is enabled.
+  This does not grant member tools additional transcript or terminal access.
 - `attachment_id` and `initial_output` are optional extensions. Callers MUST
   consult `ping.capabilities.term_attachment_status` and
   `ping.capabilities.term_attach_snapshot_v1` before depending on them. The
@@ -12309,8 +12574,10 @@ lock without a global dispatcher permit, while invitation/join/approval/revocati
 and the shared local store lock. Peer network waits do not hold these permits.
 Status never returns the invitation or secret digest. Local addresses are read
 from operational interfaces on the daemon machine, excluding loopback, wildcard,
-multicast and link-local addresses; suggestions do not promise reachability or
-change saved settings. Enumeration failure yields an empty list, allowing manual
+multicast and link-local addresses. Common tunnel and guest network names
+rank last. Tunnel addresses in 198.18.0.0/15 are omitted. Each IP appears
+once, on its highest-ranked interface. Suggestions do not promise reachability
+or change saved settings. Enumeration failure yields an empty list, allowing manual
 configuration. Each suggestion carries a matching IPv4/IPv6 wildcard bind and the
 configured local port (default 8847). No discovery packet is sent.
 
