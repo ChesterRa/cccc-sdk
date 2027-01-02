@@ -4,7 +4,20 @@ Official blocking Rust client for the native CCCC Daemon IPC v1. SDK language
 does not constrain application architecture; Python and TypeScript clients use
 the same daemon contract.
 
-This version targets CCCC 0.4.97.
+This version targets CCCC 0.4.98.
+
+For a step the user needs to take, send the instructions to `["user"]` with
+`message_mode` set to `send`. In a `task.create` or `task.update` operation
+in `context_sync`, set `waiting_on` to `user` and `user_instructions` to
+the message IDs for that open task.
+Use message IDs from the same Group, in the order the user should read them.
+Omit the list on an edit to keep it, or pass `[]` to clear it.
+
+An unbound user client can call `user_reply_requests_summary` with
+`{"by":"user","group_ids":["g_xxx"],"include_user_tasks":true}`.
+When a Group's `user_tasks.state` is `fresh`, its `items` list contains
+the ready steps. Check each step's current `reply_target` before replying.
+If it is null or absent, do not guess a recipient.
 
 When replacing the Group's constraints via `context_sync`, put the
 `coordination.constraints_rev` from `context_get` in the
@@ -121,7 +134,7 @@ and the [earlier migration](https://github.com/ChesterRa/cccc-sdk/blob/main/spec
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.97"
+cccc-sdk = "0.4.98"
 ```
 
 ## Quick start

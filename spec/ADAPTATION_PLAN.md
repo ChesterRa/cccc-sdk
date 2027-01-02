@@ -1,6 +1,6 @@
 # CCCC SDK adaptation boundary
 
-The Python, TypeScript/npm and Rust manifests use **0.4.97**. The reviewed core
+The Python, TypeScript/npm and Rust manifests use **0.4.98**. The reviewed core
 revision used by this source tree's compatibility checks is recorded in
 [core.json](core.json).
 
@@ -10,6 +10,28 @@ CCCC owns the native daemon, shared state and authorization. These are three
 independent IPC v1 client libraries, not additional daemons. The four mirrored
 standards (CCCS, daemon IPC, context operations and Connect) are authoritative.
 SDK-owned notes are not copied over by spec synchronization.
+
+## 0.4.98 alignment
+
+- Send the instructions to the user as ordinary messages in the same Group.
+  Set an open task's `waiting_on` to `user` and pass the ordered message IDs
+  as `user_instructions`. The Web lists the step once it has instructions
+  and its dependencies are met. Reopen a closed task before adding links.
+  The update helpers apply edits before moving the task.
+- Check `task_warnings` when an open task starts waiting on the user without
+  instructions or loses its last instruction while still waiting. Other edits
+  to an existing wait do not repeat the warning.
+- Use the generic `call` for `user_reply_requests_summary` with
+  `{"by":"user","group_ids":["g_xxx"],"include_user_tasks":true}` from an
+  unbound user client. Check each Group's `user_tasks.state` independently
+  of its request count. When fresh, each step in `user_tasks.items` can
+  include a `reply_target` with a member ID and a nullable title.
+  Membership can change the target without changing the task revision.
+  If the target is null or missing, do not guess a recipient.
+- Snoozing belongs to the Web. The Web server derives `web_reader` from
+  the signed-in user for `user_snooze_set`, `include_snoozes` and
+  `user_reply_requests` with `view: "now"`. SDK clients keep the default
+  full counts and pages. The three SDKs add no browser identity helpers.
 
 ## 0.4.97 alignment
 

@@ -12,6 +12,18 @@ class TestClientContractParity(unittest.TestCase):
     def _client(self) -> CCCCClient:
         return CCCCClient(endpoint=DaemonEndpoint(transport="tcp", host="127.0.0.1", port=9000))
 
+    def test_task_instruction_order_and_explicit_clear(self) -> None:
+        client = self._client()
+        ids = ["ff123456", "aa123456"]
+        with patch.object(client, "call", return_value={}) as call:
+            client.task_create(group_id="g", title="Test", by="lead", waiting_on="user", user_instructions=ids)
+            client.task_update(group_id="g", task_id="T001", by="lead", user_instructions=[])
+            client.task_update(group_id="g", task_id="T001", by="lead", notes="keep links")
+        sent = [item.args[1]["ops"][0] for item in call.call_args_list]
+        self.assertEqual(sent[0]["user_instructions"], ids)
+        self.assertEqual(sent[1]["user_instructions"], [])
+        self.assertNotIn("user_instructions", sent[2])
+
     def test_capability_projection_scope_and_explicit_update_confirmation(self) -> None:
         client = self._client()
         with patch.object(client, "call", return_value={}) as call:

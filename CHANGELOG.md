@@ -5,6 +5,17 @@ Equal versions do not imply identical helper coverage; all three use IPC v1.
 
 ## [Unreleased]
 
+### 0.4.98 candidate
+
+- Python `task_create` and `task_update` accept `user_instructions`. TypeScript
+  `taskCreate` and `taskUpdate` accept `userInstructions`. Pass the IDs of the
+  messages that tell the user what to do. Rust callers can supply the same
+  IDs in `context_sync`.
+- All three SDKs can read the current `reply_target` for a step through
+  `user_reply_requests_summary` with `include_user_tasks` enabled.
+- Align the CCCS, daemon IPC and context operations mirrors with CCCC 0.4.98.
+  The Connect standard is unchanged.
+
 ### 0.4.97 candidate
 
 - Align the CCCS, daemon IPC and context operations mirrors with CCCC

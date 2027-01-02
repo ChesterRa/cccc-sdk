@@ -127,16 +127,32 @@ with tempfile.TemporaryDirectory(prefix='cccc-sdk-project-') as folder:
     ])['changes'][0]['task_id']
     found = c.call('task_list', {'group_id': g, 'query': 'CHECKSUM', 'limit': 10})
     assert [row['id'] for row in found['tasks']] == [task]
-    child = c.context_sync(group_id=g, by='user', ops=[
-        {'op': 'task.create', 'title': 'Review the result', 'parent_id': task},
-    ])['changes'][0]['task_id']
+    step = c.send(group_id=g, by='fixture', to=['user'], message_mode='send',
+                  text='Please review the result.')['event']['id']
+    child = c.task_create(group_id=g, by='fixture', title='Review the result', parent_id=task,
+                          assignee='fixture', waiting_on='user', user_instructions=[step])['changes'][0]['task_id']
+    step_summary = c.call('user_reply_requests_summary', {
+        'by': 'user', 'group_ids': [g], 'include_user_tasks': True,
+    })
+    item, = step_summary['groups'][0]['user_tasks']['items']
+    assert item['task_id'] == child and item['user_instructions'] == [step]
+    assert item['reply_target']['id'] == 'fixture'
     query = {'group_id': g, 'by': 'user', 'include_parent': True}
     pair = c.call('task_list', {**query, 'task_id': child})
     assert pair['task']['id'] == child and pair['parent']['id'] == task
+    # An empty string must not turn into an empty list and clear the instructions.
+    try:
+        c.task_update(group_id=g, task_id=child, by='user', user_instructions='')
+    except DaemonAPIError as error:
+        assert error.code == 'invalid_args'
+    else:
+        raise AssertionError('invalid instructions accepted')
+    assert c.call('task_list', {**query, 'task_id': child})['task'] == pair['task']
     assert c.call('task_list', {**query, 'task_id': task})['parent'] is None
     c.task_update(group_id=g, task_id=child, by='user', notes='Reviewed', status='done')
     saved = c.call('task_list', {**query, 'task_id': child})['task']
     assert saved['status'] == 'done' and saved['notes'] == 'Reviewed'
+    assert 'user_instructions' not in saved
     task_event = c.send(group_id=g, text=f'Review {task}', message_mode='mail', to=['fixture'])['event']
     matches = c.call('ledger_search', {'group_id': g, 'task_id': task})['events']
     assert [event['id'] for event in matches] == [task_event['id']]

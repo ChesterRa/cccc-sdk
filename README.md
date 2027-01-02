@@ -1,5 +1,10 @@
 # CCCC SDK — Official Client SDKs for CCCC
 
+Version 0.4.98 targets CCCC 0.4.98. For a task waiting on the user,
+pass the IDs of the messages with instructions as `user_instructions`
+in Python or `userInstructions` in TypeScript. In Rust, include
+`user_instructions` in the task operation passed to `context_sync`.
+
 Version 0.4.97 targets CCCC 0.4.97. Check `failed_actors` even when
 `group_start` succeeds. A reply can omit `quote_text` when its recipients
 cannot read the original message.
@@ -168,7 +173,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.97"
+cccc-sdk = "0.4.98"
 ```
 
 ```rust
@@ -192,7 +197,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 SDK releases follow daemon contracts, not strict daemon version strings:
 - Python, TypeScript/npm and Rust SDK releases all match the supported CCCC
-  release number. This version targets **0.4.97**. `spec/core.json` records
+  release number. This version targets **0.4.98**. `spec/core.json` records
   the core release revision used for contract validation.
 - Use `assert_compatible(...)` with required capabilities/ops for runtime gating.
 

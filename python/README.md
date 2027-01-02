@@ -2,7 +2,19 @@
 
 This package is the **Python client SDK** for CCCC daemon (Daemon IPC v1).
 
-This version targets CCCC 0.4.97.
+This version targets CCCC 0.4.98.
+
+For a step the user needs to take, send the instructions to `["user"]` with
+`message_mode="send"`. On an open task, use `task_create` or `task_update`
+with `waiting_on="user"` and `user_instructions=[event_id]`.
+Use message IDs from the same Group, in the order the user should read them.
+Omit the list on an edit to keep it, or pass `[]` to clear it.
+
+An unbound user client can call `user_reply_requests_summary` with
+`{"by":"user","group_ids":["g_xxx"],"include_user_tasks":true}`.
+When a Group's `user_tasks.state` is `fresh`, its `items` list contains
+the ready steps. Check each step's current `reply_target` before replying.
+If it is null or absent, do not guess a recipient.
 
 To replace the Group's constraints, read `coordination` with `context_get`.
 Pass its `constraints_rev` (including zero) as `constraints_rev` to
@@ -526,7 +538,7 @@ transport contract. See `spec/ADAPTATION_PLAN.md` for the exact boundary.
 
 ## CCCC compatibility
 
-All three SDK package versions target CCCC 0.4.97. `spec/core.json` pins the
+All three SDK package versions target CCCC 0.4.98. `spec/core.json` pins the
 reviewed core revision. See the
 [0.4.47 migration guide](https://github.com/ChesterRa/cccc-sdk/blob/main/spec/SDK_0447_MIGRATION.md)
 for exact message reads, Inbox summaries, removed Voice operations and daemon

@@ -7458,8 +7458,13 @@ filters are incompatible and return `invalid_args`. Cursors, page size and
 status options still apply. A missing, null or false option keeps exact
 matching. Other non-boolean values return `invalid_args`.
 
-In this mode a page includes visible direct matches and their visible
-replies at any depth. Each step MUST follow `data.reply_to` to an earlier
+In this mode a page includes visible direct matches, the task's current
+visible instructions and visible replies to either at any depth. An open
+task waiting on the user can list ordinary messages to the user in this
+Group in `user_instructions`. These messages count even when they predate
+the task ID or the task has open dependencies. Each query uses the current
+list. A replaced or cleared instruction can still match by the other rules.
+Each step MUST follow `data.reply_to` to an earlier
 chat message in this Group. Resolve parents across page boundaries before
 applying the limit. A missing or hidden parent breaks the chain. A visible
 message can still match directly. An inbound copy can join by replying
@@ -7474,8 +7479,8 @@ trimmed `src_group_id` is absent or empty and `dst_group_id` is nonempty.
 
 Each page MUST return `include_task_replies: true` only when this mode was
 applied, even on an empty page, and omit the field otherwise. Only a page
-with that marker confirms task membership for a reply that does not itself
-name the task. Older daemons can ignore unknown search arguments.
+with that marker confirms task membership for an instruction or reply that
+does not itself name the task. Older daemons can ignore unknown search arguments.
 
 Timestamp bounds compare
 instants (including offsets), not timestamp strings. Invalid or blank filter
@@ -8334,6 +8339,15 @@ Result:
 
 #### `tracked_send`
 
+For an open task waiting on the user without instructions, a new ordinary
+message sent to the user alone supplies its own event ID as the instruction.
+The second write uses the task revision from before the send. Its result is
+`instructions_attached: true | false`. A lost race leaves the message sent
+and does not overwrite the intervening edit. A replayed send does not reattach
+anything. If a new wait lacks instructions and no attachment was attempted,
+`task_warnings` follows the Context result rules. Both this operation and
+`backlog_promote` return any such warnings at the top level of the result.
+
 Create a durable task and send one linked visible delegation message. This is an
 explicit composite write; the daemon MUST NOT infer it from arbitrary chat text.
 
@@ -8611,7 +8625,14 @@ Read the user's open requests in one Group, newest page first.
 
 Args:
 ```ts
-{ group_id: string; by?: "user"; before?: string; limit?: number } // limit 1..200, default 50
+{
+  group_id: string
+  by?: "user"
+  before?: string
+  limit?: number // 1..200, default 50
+  view?: "now"
+  web_reader?: string
+}
 ```
 
 Result:
@@ -8627,6 +8648,15 @@ Result:
 
 A request is open until the user replies, a Chet answer on the user's behalf
 is recorded, or it is cancelled (CCCS §§6.3–6.4).
+By default all open requests count. The Web route
+`GET /api/v1/groups/{group_id}/reply-requests/pending?view=now` asks for
+`view: "now"` with the same authorization as `user_snooze_set`. Exclude
+active snoozes **before** computing the total and applying the cursor and
+limit. The cursor still marks a ledger position. Start again at the newest
+page if the set of snoozed request IDs changes. An unknown view fails with
+`invalid_args`. If the snooze store cannot be read, the filtered read fails
+and the original unfiltered read remains available.
+
 Pages and totals come from one projection of the ledger kept from committed
 byte offsets, so a request that closes or arrives between pages neither shifts
 nor hides another. Unlike ordinary ledger reads, which skip records that do not
@@ -8662,6 +8692,8 @@ Args:
   by?: "user"
   group_ids?: string[]            // omitted: every Group
   include_chet_breakdown?: boolean // admin/unbound user only; default false
+  include_user_tasks?: boolean     // explicit unbound by:"user" only, default false
+  include_snoozes?: boolean        // private Web, default false
   web_reader?: string             // private Web, derived from the authenticated principal
 }
 ```
@@ -8697,6 +8729,45 @@ Result:
 }
 ```
 
+With `include_user_tasks: true`, **each** row above, including a row with
+unknown reply state, additionally has an independent `user_tasks` field:
+
+```ts
+type UserTasks =
+  | { state: "fresh", count: number, items: Array<{
+      task_id: string, title: string, assignee: string | null,
+      assignee_title: string | null, rev: number, user_instructions: string[],
+      reply_target?: { id: string, title: string | null } | null
+    }> }
+  | { state: "unknown", count: null, items: null }
+```
+
+The Web route `GET /api/v1/reply-requests/summary` requests this field within
+the principal's Groups. The TUI and push sender omit the option. Items are
+open tasks waiting on the user with instructions and no open dependencies.
+The list covers all matching tasks in that Group. It carries ordered event IDs,
+not message text. Read the messages separately when expanding a task.
+`assignee_title` is the current member's title or null when the assignee
+is not a current member or has no title. A rename can change this label
+without changing the task revision. Use `assignee` for identity.
+
+`reply_target` names the member to address when writing about this step.
+It uses the same rule as the notice for `user_task_step_done`: the assigned
+Group member, or the unique enabled foreman if the task has no member
+assignee (including when assigned to the user). The title is null if blank.
+The target itself is null if neither is available. Older daemons can omit
+the field. Resolve it from current membership on each read, even when the
+task revision is unchanged.
+
+Send a normal `send` message to the target's explicit ID with a `task_ref`
+in the same Group. Do not default to an empty recipient list or use an
+instruction as the reply parent. Sending the message does not mark the
+step done.
+
+An unreadable task snapshot never erases the reply count, and vice versa.
+Task counts are separate from `pending`, `revision` and all Chet counts.
+A missing field means that task reporting was not requested or is unsupported.
+
 Each Group is computed from its current ledger when queried, using the same
 incremental projection as `user_reply_requests`; polling reads only what was
 appended since the last query. `revision` changes whenever the Group's ledger
@@ -8726,6 +8797,76 @@ Actor bindings cannot request this view.
 as the first daemon startup with this feature and the scoped token, if any.
 Otherwise it is null. Without a reader or with unreadable view state the
 field is absent. Polling never marks messages seen.
+
+With `include_snoozes: true`, require an explicit unbound user and an
+authorized `web_reader` for every requested Group. The Web requests this
+option with `include_user_tasks`. Every Group row gains one field:
+
+```ts
+type SnoozedItem =
+  | { kind: "request", id: string, by: string, by_title?: string,
+      ts: string, preview: string | null, until: string }
+  | { kind: "task", id: string, until: string }
+type Snooze = // group.snooze
+  | { state: "fresh", pending: number | null, task_count: number | null,
+      items: SnoozedItem[], chet_breakdown?: ChetBreakdown }
+  | { state: "unknown" }
+```
+
+The original totals, task list, revision and message indicator keep their
+meaning. The nested counts cover the requests and tasks left after excluding
+active snoozes. An unreadable or unrequested source contributes a null count
+and no items of that kind. The other source remains usable. The nested
+`chet_breakdown` follows the same rules and shape as the outer one, using
+only the remaining requests. Web folds both into `unattended` at their
+respective levels and strips both internal breakdowns.
+
+`items` lists every active snooze for work still open, independent of
+pagination. Look up a task's title and current revision in `user_tasks.items`.
+A request carries its original sender, optional sender title, timestamp
+and up to 120 characters of its verified question prompt or first nonempty
+line of text. Without text the preview is null. An unreadable snooze store
+returns `snooze: {state: "unknown"}`. Use the full counts and list and
+disable snooze changes until a fresh read. Polling writes nothing.
+
+#### `user_snooze_set`
+
+Set, replace or clear one deadline. All authorized Web users of a Group
+share its snoozes, including Group-scoped token holders. The Web route
+`POST /api/v1/groups/{group_id}/snooze` supplies the Group from the path
+and the identity from the authenticated principal. Only the other fields
+below are accepted in the JSON body. Cookie write protection applies.
+Exhibit mode and Actor bindings cannot use this operation.
+
+```ts
+type SnoozeArgs = {
+  group_id: string
+  by: "user"
+  web_reader: string
+  duration_seconds: 10800 | 86400 | 172800 | 259200 | 604800 | null
+  if_until: string | null
+} & ({ kind: "request", id: string } | { kind: "task", id: string, if_task_rev: number })
+```
+
+Under the Group write lock, require the full event ID of an open request or
+the task ID and current revision of a step ready for the user. A revision
+mismatch on a ready task returns `task_conflict`. A target no longer listed
+or a changed deadline returns `snooze_conflict`. Both conflicts use HTTP 409.
+Reload the summary before deciding whether to try again.
+
+Pass `if_until: null` for an item with no active snooze. Otherwise send
+its current `until` unchanged. A duration counts elapsed seconds from the
+server's current time. A null duration clears the matching deadline and
+requires a non-null `if_until`. Invalid fields fail with `invalid_args`.
+On success return `{group_id, kind, id, until}` with the new RFC 3339 UTC
+deadline or null after clearing. A failed store read cannot overwrite it.
+
+A snooze applies only before its deadline. For a task the ordered list of
+instruction event IDs must also match the saved list. A title or notes
+edit alone leaves it in effect. A later handoff of the same task with the
+same list can still match until expiry. Snoozing changes no ledger entry,
+reply obligation, task revision or notification. Expiry restores eligibility
+on the next read without sending a reminder.
 
 #### `user_message_seen`
 
@@ -9435,6 +9576,7 @@ Result:
   version: string
   constraints_rev?: number
   task_revisions?: Record<string, number>
+  task_warnings?: Array<{ task_id: string, code: "user_instructions_missing", message: string }>
   still_open?: {
     parent: { id: string; assignee: string | null; waiting_on: string } | null
     my_active_sample: Array<{ id: string; waiting_on: string }>
@@ -9480,11 +9622,44 @@ surviving tasks directly targeted by the batch. The field is absent for dry
 runs. `if_version` remains an independent whole-context guard. See
 `CCCC_CONTEXT_OPS_V1.md` for revision, no-op and batch semantics.
 
+For `cccc_task` actions `create` and `update`, MCP rejects the entire call with
+`invalid_args` before dispatch or remote forwarding if a top-level argument is
+unknown to the loaded tool, even when its value is null or empty. The check
+uses the published argument names and also accepts `task_type` as an alias
+for `type`. Native sessions consume `hub_id` for routing. This check does not
+change which actions accept each field or how the daemon handles context ops.
+
 MCP `cccc_task` rejects `action="move"` with any task edit field
 (`task.update` fields other than `task_id` and `if_task_rev`, including the
 `type` alias for `task_type`) as `invalid_args` before dispatch or remote
 forwarding. This includes an explicit null or empty value. Use
 `action="update"` with `status` to apply edits and the move in one batch.
+
+#### `user_task_step_done`
+
+Only an unbound user may submit this operation. Args are
+`{group_id, task_id, by: "user", if_task_rev: number}`. The Web route
+`POST /api/v1/groups/{group_id}/tasks/{task_id}/user-step-done` takes
+`{"if_task_rev":10}` and supplies the user identity. Scope, read-only and
+cookie write protections apply. A member or Chet cannot confirm for the user.
+
+Under the Context lock check the revision and the same readiness conditions
+as in `user_reply_requests_summary`, including the current dependencies.
+A missing task returns `task_not_found`. A stale revision returns the usual
+`task_conflict`. A matching revision that is no longer ready returns
+`user_task_step_conflict` with `details: {task_id, reason: "not_ready"}`.
+Both conflicts use HTTP 409. Reload before deciding what to do.
+
+On success set `waiting_on` to `none`, clear the instruction references,
+keep the task status, and emit `context.sync`. Return the committed revision
+in `{task_id, rev, notification: "recorded" | "failed"}`. Attempt one
+internal `system.notify` addressed to the assignee, or to the current
+foreman for an unassigned task, an absent member or a task assigned to
+the user. Never broadcast, wake a stopped Group, or post a message as the
+user. `recorded` means the notice was appended, not that anyone read it.
+If no target is available or that append fails, the step stays marked and
+the response is HTTP 200 with `notification: "failed"`. A duplicate click
+cannot advance the revision again or send another notice.
 
 #### `task_list`
 

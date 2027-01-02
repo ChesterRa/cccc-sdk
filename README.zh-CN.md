@@ -1,5 +1,7 @@
 # CCCC SDK — CCCC 官方客户端 SDK
 
+0.4.98 面向 CCCC 0.4.98。任务在等用户处理时，可以把说明消息的 ID 列表传给 Python 的 `user_instructions` 或 TypeScript 的 `userInstructions`。Rust 在传给 `context_sync` 的任务操作里填 `user_instructions`。
+
 0.4.97 面向 CCCC 0.4.97。即使 `group_start` 成功，也要检查 `failed_actors`，确认哪些成员未能启动。收件人无权读取原消息时，回复可能省略 `quote_text`。
 
 0.4.82 面向 CCCC 0.4.82。Python 的 `task_update` 和 TypeScript 的 `taskUpdate` 现在会应用传入的 `status`。只改其他字段时请省略它。`tracked_send` 新建任务后，直接读 `context_result.task`，无需再从 `context_result.context.tasks` 中查找。
@@ -120,7 +122,7 @@ python python/examples/send.py --group g_xxx --text "FYI" --mode mail
 
 ```toml
 [dependencies]
-cccc-sdk = "0.4.97"
+cccc-sdk = "0.4.98"
 ```
 
 Rust 客户端会自动发现 `CCCC_HOME` 下的 Unix Socket/TCP daemon，并提供通用
@@ -131,7 +133,7 @@ Rust 客户端会自动发现 `CCCC_HOME` 下的 Unix Socket/TCP daemon，并提
 ## 版本策略与兼容性
 
 SDK 发布跟随 daemon 合约，而不是硬匹配 daemon 版本号：
-- Python、TypeScript/npm 和 Rust SDK 统一使用对应本体的版本号。本版面向 **0.4.97**。`spec/core.json` 记录用于契约验证的本体发布版本。
+- Python、TypeScript/npm 和 Rust SDK 统一使用对应本体的版本号。本版面向 **0.4.98**。`spec/core.json` 记录用于契约验证的本体发布版本。
 - 运行时兼容请用 `assert_compatible(...)` 指定所需 capability/op。
 
 我们保证兼容性的手段是“契约/能力”，而不是字符串版本号硬匹配：

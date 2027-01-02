@@ -24,6 +24,19 @@ async function makeClient(calls: CallCapture[]): Promise<CCCCClient> {
 }
 
 describe('client contract parity', () => {
+  it('preserves task instruction order and distinguishes clearing from omission', async () => {
+    const calls: CallCapture[] = [];
+    const client = await makeClient(calls);
+    const ids = ['ff123456', 'aa123456'];
+    await client.taskCreate({ groupId: 'g', title: 'Test', by: 'lead', waitingOn: 'user', userInstructions: ids });
+    await client.taskUpdate({ groupId: 'g', taskId: 'T001', by: 'lead', userInstructions: [] });
+    await client.taskUpdate({ groupId: 'g', taskId: 'T001', by: 'lead', notes: 'keep links' });
+    const ops = calls.map(c => (c.args!.ops as Record<string, unknown>[])[0]);
+    assert.deepEqual(ops[0].user_instructions, ids);
+    assert.deepEqual(ops[1].user_instructions, []);
+    assert.equal('user_instructions' in ops[2], false);
+  });
+
   it('sends task edits and a status move in one request', async () => {
     const calls: CallCapture[] = [];
     const client = await makeClient(calls);

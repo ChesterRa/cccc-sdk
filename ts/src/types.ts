@@ -1571,6 +1571,7 @@ export interface TaskCreateOptions extends ContextWrapperOptions {
   priority?: string;
   blockedBy?: string[];
   waitingOn?: 'none' | 'user' | 'actor' | 'external';
+  userInstructions?: string[];
   handoffTo?: string | null;
   taskType?: 'free' | 'standard' | 'optimization';
   notes?: string;
@@ -1587,6 +1588,7 @@ export interface TaskUpdateOptions extends ContextWrapperOptions {
   priority?: string;
   blockedBy?: string[];
   waitingOn?: 'none' | 'user' | 'actor' | 'external';
+  userInstructions?: string[];
   handoffTo?: string | null;
   notes?: string;
   source?: BacklogSource | null;

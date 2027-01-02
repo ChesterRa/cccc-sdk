@@ -125,6 +125,8 @@ void client.systemNotify({
 void client.groupSpaceProviderHealthCheck({ authJson: '{"cookies":[]}' });
 void client.groupSpaceProviderAuth({ action: 'disconnect', projected: true });
 void client.taskDelete({ groupId: 'g_1', taskId: 't-planned', dryRun: true });
+void client.taskCreate({ groupId: 'g_1', title: 'Review', waitingOn: 'user', userInstructions: ['event-id'] });
+void client.taskUpdate({ groupId: 'g_1', taskId: 'T001', userInstructions: [] });
 void client.actorAdd({ groupId: 'g_1', modelLabel: 'Model A' });
 void client.actorList('g_1', { includeTerminalRuntime: true });
 void client.inboxSummary({ groupId: 'g_1', cutoff: '2026-11-02T00:00:00Z' }).then(result => {

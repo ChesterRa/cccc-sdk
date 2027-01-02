@@ -301,13 +301,30 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     )?;
     assert_eq!(found["tasks"].as_array().unwrap().len(), 1);
     assert_eq!(found["tasks"][0]["id"], task_id);
-    let child = call(
-        "context_sync",
-        json!({"group_id":group_id,"by":"user","ops":[
-            {"op":"task.create","title":"Review the result","parent_id":task_id}
-        ]}),
+    let step = call(
+        "send",
+        json!({"group_id":group_id,"by":"fixture","to":["user"],
+               "message_mode":"send","text":"Please review the result."}),
+    )?;
+    let instructions = json!([step["event"]["id"]]);
+    let child = client.context_sync(
+        group_id,
+        "user",
+        vec![
+            json!({"op":"task.create","title":"Review the result","parent_id":task_id,
+                    "assignee":"fixture","waiting_on":"user","user_instructions":instructions}),
+        ],
     )?;
     let child_id = child["changes"][0]["task_id"].as_str().expect("child id");
+    let summary = call(
+        "user_reply_requests_summary",
+        json!({"group_ids":[group_id],"by":"user","include_user_tasks":true}),
+    )?;
+    let items = &summary["groups"][0]["user_tasks"]["items"];
+    assert_eq!(items.as_array().unwrap().len(), 1);
+    assert_eq!(items[0]["task_id"], child_id);
+    assert_eq!(items[0]["user_instructions"], instructions);
+    assert_eq!(items[0]["reply_target"]["id"], "fixture");
     let with_parent = |id: &str| {
         call(
             "task_list",

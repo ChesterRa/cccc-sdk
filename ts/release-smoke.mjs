@@ -130,15 +130,33 @@ try {
     groupId, by: 'user', ops: [{ op: 'task.create', title: 'Review the result', parent_id: taskId }],
   });
   const childId = child.changes[0].task_id;
+  const { event: step } = await client.send({
+    groupId, by: 'fixture', mode: 'send', to: ['user'], text: 'Please review the result.',
+  });
+  await client.taskUpdate({
+    groupId, taskId: childId, by: 'user', assignee: 'fixture', waitingOn: 'user', userInstructions: [step.id],
+  });
+  const stepSummary = await client.call('user_reply_requests_summary', {
+    by: 'user', group_ids: [groupId], include_user_tasks: true,
+  });
+  const { items } = stepSummary.groups[0].user_tasks;
+  assert.deepEqual(items.map(item => item.task_id), [childId]);
+  assert.deepEqual(items[0].user_instructions, [step.id]);
+  assert.equal(items[0].reply_target.id, 'fixture');
   const query = { group_id: groupId, by: 'user', include_parent: true };
   const pair = await client.call('task_list', { ...query, task_id: childId });
   assert.equal(pair.task.id, childId);
   assert.equal(pair.parent.id, taskId);
+  await assert.rejects(client.taskUpdate({
+    groupId, taskId: childId, by: 'user', userInstructions: '',
+  }), error => error.code === 'invalid_args');
+  assert.deepEqual((await client.call('task_list', { ...query, task_id: childId })).task, pair.task);
   assert.equal((await client.call('task_list', { ...query, task_id: taskId })).parent, null);
   await client.taskUpdate({ groupId, taskId: childId, by: 'user', notes: 'Reviewed', status: 'done' });
   const saved = (await client.call('task_list', { ...query, task_id: childId })).task;
   assert.equal(saved.status, 'done');
   assert.equal(saved.notes, 'Reviewed');
+  assert.equal('user_instructions' in saved, false);
   const { event: taskEvent } = await client.send({
     groupId, text: `Review ${taskId}`, mode: 'mail', to: ['fixture'],
   });
